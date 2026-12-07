@@ -728,7 +728,7 @@ export function commitImportedItems({ items, headerData = {}, user, targetRecord
   const stamped = items.map((item, i) => ({
     ...item,
     id: stamp + i,
-    general_requirements: item.general_requirements || (isGassOffice(itemOffice) ? 'Miscellaneous' : ''),
+    general_requirements: item.general_requirements || (isGassOffice(itemOffice) ? 'Common Supplies and Equipment' : ''),
     expense_class: item.expense_class || 'N/A', // the form requires one; the template has no column for it
     supporting_documents: []
   }));

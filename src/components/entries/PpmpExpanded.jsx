@@ -623,7 +623,7 @@ export default function PpmpExpanded({
     if (!canEdit) return toast('Your account is view/approve only and cannot add items.');
     const fresh = {
       ...blankItem(),
-      general_requirements: isGassPpmp(record) ? 'Miscellaneous' : ''
+      general_requirements: isGassPpmp(record) ? 'Common Supplies and Equipment' : ''
     };
     setDraft((d) => (d
       ? { ...d, items: [...d.items, fresh] }

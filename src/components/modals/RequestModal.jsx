@@ -128,7 +128,7 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
       expense_class: 'N/A',
       strategies: [],
       remarks: '',
-      general_requirements: isGassOffice(user?.office) ? 'Miscellaneous' : '',
+      general_requirements: isGassOffice(user?.office) ? 'Common Supplies and Equipment' : '',
       supporting_documents: []
     };
   }
