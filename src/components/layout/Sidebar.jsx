@@ -129,7 +129,11 @@ export default function Sidebar({ onNewRequest, hasPendingApprovals = false }) {
         {/* Sidebar Footer (User details + Logout) */}
         <div className="db-sidebar-footer">
           <div className="db-user-mini">
-            <div className="db-avatar">{initials}</div>
+            <div className="db-avatar">
+              {user?.profilePicture
+                ? <img src={user.profilePicture} alt="" />
+                : initials}
+            </div>
             <div className="db-user-text">
               <p className="db-user-name">{user?.roleName || 'Guest'}</p>
               <p className="db-user-email">{user?.email || ''}</p>

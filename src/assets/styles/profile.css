@@ -29,6 +29,12 @@
     padding-bottom: 50px;
 }
 
+.profile-page-title {
+    margin: 0 0 18px;
+    color: var(--db-text, #F8FAFC);
+    font-size: 24px;
+}
+
 
 /* ============================================================
    PROFILE HERO
@@ -96,6 +102,51 @@
 
     box-shadow:
         0 8px 25px rgba(37, 99, 235, 0.25);
+}
+
+.profile-avatar-large img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.profile-avatar-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+}
+
+.profile-photo-button,
+.profile-photo-remove {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #60A5FA;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.profile-photo-remove {
+    color: var(--db-muted, #94A3B8);
+}
+
+.profile-photo-button:disabled,
+.profile-photo-remove:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.profile-file-input {
+    display: none;
+}
+
+.profile-photo-hint {
+    margin: 0;
+    color: var(--db-muted, #94A3B8);
+    font-size: 12px;
 }
 
 
@@ -225,6 +276,75 @@
     border-radius: 14px;
 
     overflow: hidden;
+}
+
+.profile-form {
+    padding: 22px 23px;
+}
+
+.profile-form-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.profile-form .field-group {
+    margin-bottom: 16px;
+}
+
+.profile-form .field-group label {
+    color: var(--db-muted, #94A3B8);
+}
+
+.profile-form .field-group input,
+.profile-form .field-group textarea {
+    box-sizing: border-box;
+    color: var(--db-text, #F8FAFC);
+    background: var(--db-bg, #0B1220);
+    border: 1px solid var(--db-border, rgba(255,255,255,0.12));
+}
+
+.profile-form .field-group input[readonly] {
+    opacity: 0.75;
+    cursor: default;
+}
+
+.profile-optional {
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.profile-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 6px;
+}
+
+.profile-submit-button {
+    min-height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 7px;
+    color: #fff;
+    background: #2563EB;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.profile-submit-button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.profile-feedback {
+    margin: 0 0 14px;
+    color: #4ADE80;
+    font-size: 13px;
+}
+
+.profile-feedback.is-error {
+    color: #F87171;
 }
 
 
@@ -568,10 +688,21 @@ html[data-theme="light"] .profile-quick-card h3 {
 
 html[data-theme="light"] .profile-info-label,
 html[data-theme="light"] .profile-hero-info p,
+html[data-theme="light"] .profile-photo-hint,
 html[data-theme="light"] .security-status p,
 html[data-theme="light"] .profile-quick-card p {
 
     color: var(--db-muted, #64748B);
+}
+
+html[data-theme="light"] .profile-page-title {
+    color: var(--db-text, #0F172A);
+}
+
+html[data-theme="light"] .profile-form .field-group input,
+html[data-theme="light"] .profile-form .field-group textarea {
+    color: #0F172A;
+    background: #FFFFFF;
 }
 
 

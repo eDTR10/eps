@@ -179,6 +179,7 @@ export const apiDeleteFile = (id) => fileRequest(id, { method: 'DELETE' });
 export const apiLogin = (email, password) => api('/auth/login', { method: 'POST', body: { email, password } });
 export const apiMe = () => api('/auth/me');
 export const apiChangePassword = (current, next) => api('/auth/change-password', { method: 'POST', body: { current, next } });
+export const apiUpdateProfile = (profile) => api('/auth/profile', { method: 'PATCH', body: profile });
 
 // --- admin
 export const adminMeta = () => api('/admin/meta');

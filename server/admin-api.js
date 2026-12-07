@@ -73,13 +73,18 @@ const STAGE_LABELS = {
 const PPMP_STAGES = ['HEAD', 'TOD', 'FA', 'BO', 'RD'];
 const APP_STAGES = ['SUP', 'ARD', 'RD'];
 
-function toUser(acct) {
+function toUser(acct, { includeProfile = true } = {}) {
   const t = ACCOUNT_TYPES[acct.type] || ACCOUNT_TYPES.requester;
+  const profile = includeProfile ? store?.profiles?.[acct.id] || {} : {};
   return {
     id: acct.id,
     email: acct.email,
     type: acct.type,
     roleName: acct.roleName,
+    ...(includeProfile ? {
+      address: profile.address || '',
+      profilePicture: profile.profilePicture || ''
+    } : {}),
     office: acct.office || t.defaultOffice || '',
     active: acct.active !== false,
     mustChangePassword: !!acct.mustChangePassword,
@@ -599,6 +604,33 @@ export async function createApiRouter(db) {
     return res.json({ user: toUser(req.account) });
   });
 
+  router.patch('/auth/profile', auth, json, async (req, res) => {
+    const body = req.body || {};
+    const roleName = String(body.roleName ?? req.account.roleName ?? '').trim();
+    const previousProfile = store.profiles?.[req.account.id] || {};
+    const address = String(body.address ?? previousProfile.address ?? '').trim();
+    const profilePicture = String(body.profilePicture ?? previousProfile.profilePicture ?? '');
+
+    if (!roleName) return res.status(400).json({ error: 'Enter your name.' });
+    if (roleName.length > 120) return res.status(400).json({ error: 'Name must be 120 characters or fewer.' });
+    if (address.length > 500) return res.status(400).json({ error: 'Address must be 500 characters or fewer.' });
+
+    if (profilePicture) {
+      const match = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(profilePicture);
+      if (!match || Buffer.from(match[1], 'base64').length > 1024 * 1024) {
+        return res.status(400).json({ error: 'Profile picture must be a PNG, JPEG, or WebP image no larger than 1 MB.' });
+      }
+    }
+
+    req.account.roleName = roleName;
+    req.account.updatedAt = Date.now();
+    store.profiles = store.profiles || {};
+    store.profiles[req.account.id] = { address, profilePicture };
+    audit(req.account, 'profile.update', 'Personal profile updated.');
+    if (!(await persistStore(res))) return;
+    return res.json({ user: toUser(req.account) });
+  });
+
   // --- flow (any signed-in user reads it; the app needs the signer emails)
   router.get('/flow', auth, (req, res) => res.json({ flow: store.flow, version: store.version }));
 
@@ -617,7 +649,7 @@ export async function createApiRouter(db) {
   });
 
   router.get('/admin/accounts', auth, adminOnly, (req, res) => {
-    res.json({ accounts: store.accounts.map((a) => ({ ...toUser(a), createdAt: a.createdAt, updatedAt: a.updatedAt })) });
+    res.json({ accounts: store.accounts.map((a) => ({ ...toUser(a, { includeProfile: false }), createdAt: a.createdAt, updatedAt: a.updatedAt })) });
   });
 
   function readAccountFields(body, existing, errors) {
