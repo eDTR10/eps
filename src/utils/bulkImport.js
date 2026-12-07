@@ -15,7 +15,8 @@ import {
   getAvailableFiscalYears,
   getNewRequestTarget,
   newRequestBlockedMessage,
-  carryOverItems
+  carryOverItems,
+  isGassOffice
 } from './procurementRules.js';
 import { getNextPpmpNumber } from './ppmpNumber.js';
 import {
@@ -719,10 +720,15 @@ export function commitImportedItems({ items, headerData = {}, user, targetRecord
 
   const records = readRecords();
   const stamp = Date.now();
+  const existingTarget = targetRecordId == null
+    ? null
+    : records.find((record) => record.id === targetRecordId);
+  const itemOffice = existingTarget?.end_user || headerData.end_user || user?.office || 'DICT';
 
   const stamped = items.map((item, i) => ({
     ...item,
     id: stamp + i,
+    general_requirements: item.general_requirements || (isGassOffice(itemOffice) ? 'Miscellaneous' : ''),
     expense_class: item.expense_class || 'N/A', // the form requires one; the template has no column for it
     supporting_documents: []
   }));

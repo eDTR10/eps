@@ -32,7 +32,8 @@ import {
   newRequestBlockedMessage as blockedMessage,
   carryOverItems,
   updatePriorFailedBiddingRemarks,
-  normalizeDescription
+  normalizeDescription,
+  isGassOffice
 } from '../../utils/procurementRules.js';
 import { generatePPMP_PDF } from '../../utils/pdfGenerator.js';
 import { downloadSignedDtmsFile, submitPpmpStageToDtms, submitPpmpViaDtms, syncAllWithDtms, testSendToDtms } from '../../utils/dtmsClient.js';
@@ -127,7 +128,7 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
       expense_class: 'N/A',
       strategies: [],
       remarks: '',
-      general_requirements: '',
+      general_requirements: isGassOffice(user?.office) ? 'Miscellaneous' : '',
       supporting_documents: []
     };
   }

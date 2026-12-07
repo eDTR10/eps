@@ -14,8 +14,12 @@ export const GASS_OFFICE = 'General Administration and Support Services';
 
 const normalizeOffice = (value) => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
+export function isGassOffice(office) {
+  return normalizeOffice(office) === normalizeOffice(GASS_OFFICE);
+}
+
 export function isGassPpmp(record) {
-  return normalizeOffice(record?.end_user) === normalizeOffice(GASS_OFFICE);
+  return isGassOffice(record?.end_user);
 }
 
 export function getPpmpApprovalStage(record, stage = record?.currentApproverRole) {

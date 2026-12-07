@@ -13,7 +13,8 @@ import {
   getRequiredDocLabel,
   getRecommendedMode,
   isBracketMismatch,
-  MODE_BUDGET_BRACKETS
+  MODE_BUDGET_BRACKETS,
+  isGassPpmp
 } from '../../utils/procurementRules.js';
 import { canDeleteRecord } from '../../utils/dashboardHelpers.js';
 import {
@@ -620,7 +621,10 @@ export default function PpmpExpanded({
 
   const addItem = () => {
     if (!canEdit) return toast('Your account is view/approve only and cannot add items.');
-    const fresh = blankItem();
+    const fresh = {
+      ...blankItem(),
+      general_requirements: isGassPpmp(record) ? 'Miscellaneous' : ''
+    };
     setDraft((d) => (d
       ? { ...d, items: [...d.items, fresh] }
       : { items: [...cloneItemsForEdit(record), fresh], touched: {} }));
