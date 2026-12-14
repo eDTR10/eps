@@ -199,6 +199,8 @@ export default function Dashboard() {
       .reduce((sum, r) => sum + calculateDeduplicatedBudget(getRecordItems(r)), 0);
 
   const totalRequests = isSupplier ? apps.length : records.length;
+  const indicativePpmpVersions = records.filter((r) => r.is_indicative === 'Indicative').length;
+  const finalPpmpVersions = records.filter((r) => r.is_indicative === 'Final').length;
   const pendingRequests = isSupplier
     ? apps.filter((a) => a.status !== 'Completed').length
     : records.filter((r) => getPpmpStatus(r) !== 'Completed').length;
@@ -299,19 +301,32 @@ export default function Dashboard() {
         </div>
 
         {/* Stats Grid */}
-        <div className="db-stats-grid">
-          <div className="db-stat-card db-stat-blue">
-            <div className="db-stat-head">
-              <span className="db-stat-label">{isSupplier ? 'Total APP Versions' : 'Total PPMP Versions'}</span>
+        <div className={`db-stats-grid${isSupplier ? '' : ' has-ppmp-stats'}`}>
+          {isSupplier ? (
+            <div className="db-stat-card db-stat-blue">
+              <div className="db-stat-head">
+                <span className="db-stat-label">Total APP Versions</span>
+              </div>
+              <p className="db-stat-value">{totalRequests}</p>
             </div>
-            <p className="db-stat-value">{totalRequests}</p>
-          </div>
+          ) : (
+            <>
+              <div className="db-stat-card db-stat-blue">
+                <div className="db-stat-head"><span className="db-stat-label">Indicative PPMP Versions</span></div>
+                <p className="db-stat-value">{indicativePpmpVersions}</p>
+              </div>
+              <div className="db-stat-card db-stat-blue">
+                <div className="db-stat-head"><span className="db-stat-label">Final PPMP Versions</span></div>
+                <p className="db-stat-value">{finalPpmpVersions}</p>
+              </div>
+            </>
+          )}
           <div className="db-stat-card db-stat-amber">
             <div className="db-stat-head"><span className="db-stat-label">Pending / In Review</span></div>
             <p className="db-stat-value">{pendingRequests}</p>
           </div>
           <div className="db-stat-card db-stat-green">
-            <div className="db-stat-head"><span className="db-stat-label">Fully Approved</span></div>
+            <div className="db-stat-head"><span className="db-stat-label">Endorsed</span></div>
             <p className="db-stat-value">{completedRequests}</p>
           </div>
           <div className="db-stat-card db-stat-violet">

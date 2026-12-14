@@ -306,6 +306,10 @@ html[data-theme="light"] {
     margin-bottom: 22px;
 }
 
+.db-stats-grid.has-ppmp-stats {
+    grid-template-columns: repeat(5, 1fr);
+}
+
 .db-stat-card {
     background: var(--db-card);
     border: 1px solid var(--db-border);
