@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import BulkImportModal from '../modals/BulkImportModal.jsx';
+import ObjectCodeField from '../ObjectCodeField.jsx';
 import {
   getRecordItems,
   isPpmpDraft,
@@ -381,11 +382,14 @@ function EditableRow({ item, messages, toast, onField, onBlurField, onToggleStra
           aria-label="PAP Code"
         />
         {err('reference_no')}
-        <input
-          {...text('object_name', { rest: { placeholder: 'Object code', inputMode: 'numeric', autoComplete: 'off' } })}
-          aria-label="Object code"
-          style={{ marginTop: 6 }}
-        />
+        <div style={{ marginTop: 6 }}>
+          <ObjectCodeField
+            {...text('object_name')}
+            onChange={(code) => onField(item.id, 'object_name', code)}
+            description={item.project_description}
+            aria-label="Object code"
+          />
+        </div>
         {err('object_name')}
       </td>
 

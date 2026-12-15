@@ -50,6 +50,7 @@ import {
   EXPENSE_CLASS_OPTIONS
 } from '../../utils/procurementOptions.js';
 import FilePreviewModal from './FilePreviewModal.jsx';
+import ObjectCodeField from '../ObjectCodeField.jsx';
 import { PpmpSheet, PreviewBoundary } from './ExcelPreviewModal.jsx';
 
 // BID_CRITERIA_OPTIONS, STRATEGY_OPTIONS, GENERAL_REQ_OPTIONS and EXPENSE_CLASS_OPTIONS now live in
@@ -342,7 +343,7 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
       else if (fiscalYearIsClosed) errs.fiscal_year = closedYearMessage;
       else if (newTarget?.mode === 'blocked') errs.fiscal_year = blockedMessage(newTarget.record, headerData.fiscal_year);
       if (!activeItem.project_description) errs.project_description = 'Description is required';
-      if (!activeItem.object_name || !/^\d+$/.test(activeItem.object_name)) errs.object_name = 'Object Code must be numbers only';
+      if (!activeItem.object_name || !/^\d+$/.test(activeItem.object_name)) errs.object_name = 'Select an object code from the list';
       const papError = validatePapCodeText(activeItem.reference_no);
       if (papError) {
         errs.reference_no = papError;
@@ -1209,13 +1210,15 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
 
               <div className={`field-group ${errors.object_name ? 'error-state' : ''}`}>
                 <label>Object Code</label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="e.g. 5020301002"
+                <ObjectCodeField
+                  key={activeItem.id}
                   value={activeItem.object_name}
+                  description={activeItem.project_description}
                   disabled={isViewMode}
-                  onChange={e => setActiveItem({ ...activeItem, object_name: e.target.value.replace(/\D/g, '') })}
+                  onChange={code => {
+                    setActiveItem(prev => ({ ...prev, object_name: code }));
+                    if (code) clearError('object_name');
+                  }}
                 />
                 {errors.object_name && <p className="text-45">{errors.object_name}</p>}
               </div>
