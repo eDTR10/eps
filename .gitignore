@@ -27,3 +27,7 @@ server/.env
 .env.*
 .env 
 server/data/
+package-lock.json
+server/package-lock.json
+server/package.json
+server/package.json
