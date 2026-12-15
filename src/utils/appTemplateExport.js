@@ -278,7 +278,7 @@ export function buildPhilgepsWorkbook(ExcelJSLib, items, opts) {
     ['Source PPMPs', opts.sources.join('; ')],
     ['', ''],
     ['Sheets', 'APP Non-CSE holds General Requirements and Miscellaneous items. Items routed to Common Supplies and Equipment (CSE) are on the APP CSE sheet, same columns.'],
-    ['Code (PAP)', "The entry's reference number from the system (e.g. GDS-0001)."],
+    ['Code (PAP)', "The PAP Code entered on the PPMP entry."],
     ['Early Procurement Activity', 'Taken from the PPMP field the APP PDF already uses for this column. Defaults to No.'],
     ['MOOE / CO', 'The PPMP has no MOOE/CO field. Infrastructure entries are placed under CO; Goods and Consulting Services under MOOE. Each row fills one of the two, and Total = MOOE + CO as in the template. Review before uploading.'],
     ['Schedule', 'Month-only entries show as MMM YYYY; entries with a day show as DD-MMM-YYYY.'],

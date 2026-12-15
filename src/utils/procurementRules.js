@@ -298,6 +298,42 @@ export function claimEntryRef(records, projectType, fiscalYear) {
   return `${year}-${code}-${next}`;
 }
 
+// PAP codes are typed in by the user. One code identifies ONE procurement (budgets are
+// de-duplicated by it), so reusing a code for a different project would silently merge
+// their budgets. Returns the description of the other project using `code`, or null.
+// `records` is the pool to search: callers swap in the unsaved items of the PPMP being edited.
+export const normalizePapCode = (code) => String(code == null ? '' : code).trim().replace(/\s+/g, ' ');
+
+export function findPapCodeConflict(records, code, description, office, excludeItemId = null) {
+  const wanted = normalizePapCode(code).toLowerCase();
+  if (!wanted) return null;
+  const wantedDesc = normalizeDescription(description);
+  const offNorm = String(office || '').trim().toLowerCase();
+
+  for (const r of records || []) {
+    if (!r) continue;
+    if (offNorm && String(r.end_user || '').trim().toLowerCase() !== offNorm) continue;
+    for (const it of getRecordItems(r)) {
+      if (!it || (excludeItemId != null && it.id === excludeItemId)) continue;
+      if (normalizePapCode(it.reference_no).toLowerCase() !== wanted) continue;
+      if (normalizeDescription(it.project_description) !== wantedDesc) {
+        return String(it.project_description || '').trim() || '(no description)';
+      }
+    }
+  }
+  return null;
+}
+
+export const PAP_CODE_MAX_LENGTH = 40;
+
+// Shared by the request form and the inline editor. Returns an error message or ''.
+export function validatePapCodeText(code) {
+  const v = normalizePapCode(code);
+  if (!v) return 'PAP Code is required.';
+  if (v.length > PAP_CODE_MAX_LENGTH) return `PAP Code must be ${PAP_CODE_MAX_LENGTH} characters or fewer.`;
+  return '';
+}
+
 // Two Failed Biddings Finder (RA 12009 Sec. 33)
 export function normalizeDescription(description) {
   return String(description || '')
@@ -306,7 +342,9 @@ export function normalizeDescription(description) {
     .toLowerCase();
 }
 
-export function findExistingReferenceInfo(description, projectType, currentRecord, office) {
+// excludeItemId: an item that must not lend its own PAP code to the match, so an
+// item being edited can change its code. It is still counted for failed biddings.
+export function findExistingReferenceInfo(description, projectType, currentRecord, office, excludeItemId = null) {
   const normDesc = normalizeDescription(description);
   const offNorm = String(office || '').trim().toLowerCase();
   if (!normDesc) return null;
@@ -322,7 +360,7 @@ export function findExistingReferenceInfo(description, projectType, currentRecor
     const itNormDesc = normalizeDescription(it.project_description);
     if (itNormDesc !== normDesc) return;
 
-    if (it.reference_no && !matchedRefNo) {
+    if (it.reference_no && !matchedRefNo && !(excludeItemId != null && it.id === excludeItemId)) {
       matchedRefNo = it.reference_no;
     }
 

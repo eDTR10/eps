@@ -49,6 +49,7 @@ export const ENTRY_FILTER_DEFAULTS = {
   type: 'All',
   category: 'All',
   office: 'All',
+  fiscalYear: 'All',
   search: ''
 };
 
@@ -61,6 +62,7 @@ export function filterEntryRecords(records, f) {
     if (f.type !== 'All' && !items.some((i) => i.project_type === f.type)) return false;
     if (f.category !== 'All' && !items.some((i) => i.general_requirements === f.category)) return false;
     if (f.office !== 'All' && record.end_user !== f.office) return false;
+    if (f.fiscalYear && f.fiscalYear !== 'All' && String(record.fiscal_year || '').trim() !== String(f.fiscalYear)) return false;
     if (!q) return true;
 
     const haystack = [
@@ -96,6 +98,11 @@ export function getApprovedEntryNumbers(records) {
 
 export const getOffices = (records) =>
   [...new Set(records.map((r) => r.end_user).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
+// Distinct fiscal years across the records, newest first.
+export const getFiscalYears = (records) =>
+  [...new Set((records || []).map((r) => String(r.fiscal_year || '').trim()).filter(Boolean))]
+    .sort((a, b) => b.localeCompare(a));
 
 // ------------------------------------------------------------
 // Header APP button

@@ -7,8 +7,11 @@ import {
   isBracketMismatch,
   exceedsModeCeiling,
   budgetBracketMessage,
-  claimEntryRef,
   findExistingReferenceInfo,
+  findPapCodeConflict,
+  normalizePapCode,
+  validatePapCodeText,
+  PAP_CODE_MAX_LENGTH,
   tagFailedAttempts,
   getRecordItems,
   getPpmpStatus,
@@ -89,6 +92,8 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
   const [errors, setErrors] = useState({});
   const [failedBiddingWarning, setFailedBiddingWarning] = useState('');
   const [failedBiddingInfo, setFailedBiddingInfo] = useState('');
+  // PAP Code of an earlier attempt of the same project; while set, the PAP Code field is locked to it.
+  const [linkedPapCode, setLinkedPapCode] = useState('');
   const [stratOpen, setStratOpen] = useState(false);
   const [recordStatus, setRecordStatus] = useState('Draft');
   const [currentRecord, setCurrentRecord] = useState(null);
@@ -113,6 +118,7 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
       id: Date.now(),
       project_description: '',
       object_name: '',
+      reference_no: '',
       project_type: '',
       mode: '',
       pre_procurement: '',
@@ -232,17 +238,26 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
     if (isViewMode) {
       setFailedBiddingWarning('');
       setFailedBiddingInfo('');
+      setLinkedPapCode('');
       return;
     }
     const desc = activeItem.project_description?.trim();
     if (!desc) {
       setFailedBiddingWarning('');
       setFailedBiddingInfo('');
+      setLinkedPapCode('');
       return;
     }
     const all = JSON.parse(localStorage.getItem('procurement_records')) || [];
     const currentRec = recordId ? all.find(r => r.id === recordId) : null;
-    const refInfo = findExistingReferenceInfo(desc, activeItem.project_type, currentRec, user?.office);
+    const refInfo = findExistingReferenceInfo(desc, activeItem.project_type, currentRec, user?.office, activeItem.id);
+
+    // Same project as an earlier attempt: it must share that attempt's PAP Code (budgets count once per code).
+    const linkedCode = refInfo?.reference_no || '';
+    setLinkedPapCode(linkedCode);
+    if (linkedCode) {
+      setActiveItem(prev => (prev.reference_no === linkedCode ? prev : { ...prev, reference_no: linkedCode }));
+    }
 
     if (refInfo && refInfo.competitiveCount >= 2) {
       setActiveItem(prev => ({
@@ -280,7 +295,7 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
         return prev;
       });
     }
-  }, [activeItem.project_description, activeItem.project_type, isViewMode, recordId, user?.office]);
+  }, [activeItem.project_description, activeItem.project_type, activeItem.id, isViewMode, recordId, user?.office]);
 
   // Auto-hide the small toast message
   useEffect(() => {
@@ -328,6 +343,20 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
       else if (newTarget?.mode === 'blocked') errs.fiscal_year = blockedMessage(newTarget.record, headerData.fiscal_year);
       if (!activeItem.project_description) errs.project_description = 'Description is required';
       if (!activeItem.object_name || !/^\d+$/.test(activeItem.object_name)) errs.object_name = 'Object Code must be numbers only';
+      const papError = validatePapCodeText(activeItem.reference_no);
+      if (papError) {
+        errs.reference_no = papError;
+      } else if (!linkedPapCode) {
+        // One PAP Code = one project. Check it against every PPMP of this office plus this form's unsaved items.
+        const all = JSON.parse(localStorage.getItem('procurement_records')) || [];
+        const liveItems = items.map((it, i) => (i === itemIdx ? activeItem : it));
+        const pool = [
+          ...all.filter(r => r.id !== recordId),
+          { id: recordId || '__draft__', end_user: headerData.end_user || user?.office, items: liveItems }
+        ];
+        const clash = findPapCodeConflict(pool, activeItem.reference_no, activeItem.project_description, headerData.end_user || user?.office, activeItem.id);
+        if (clash) errs.reference_no = `PAP Code ${normalizePapCode(activeItem.reference_no)} is already used by another project: "${clash}". Enter a different code.`;
+      }
       if (!activeItem.project_type) errs.project_type = 'Select a Project Type';
       if (!activeItem.mode) errs.mode = 'Select a Procurement Mode';
       if (!activeItem.quantity_size) errs.quantity_size = 'Quantity and size required';
@@ -456,11 +485,16 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
 
     const isTwoFailed = finalItem.mode?.includes('Two Failed Biddings') || (refInfo && refInfo.competitiveCount >= 2);
 
-    if (refInfo?.reference_no) {
-      finalItem.reference_no = refInfo.reference_no;
-    } else if (!finalItem.reference_no) {
-      finalItem.reference_no = claimEntryRef(records, finalItem.project_type, headerData.fiscal_year);
-    }
+    // PAP Code is typed in by the user. The only exception is a re-bid of the same project,
+    // which must keep the PAP Code of its earlier attempt.
+    const linkInfo = findExistingReferenceInfo(
+      finalItem.project_description,
+      finalItem.project_type,
+      currentRec,
+      user?.office,
+      finalItem.id
+    );
+    finalItem.reference_no = linkInfo?.reference_no || normalizePapCode(finalItem.reference_no);
 
     if (isTwoFailed) {
       finalItem.mode = 'Negotiated Procurement – Two Failed Biddings';
@@ -1184,6 +1218,28 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
                   onChange={e => setActiveItem({ ...activeItem, object_name: e.target.value.replace(/\D/g, '') })}
                 />
                 {errors.object_name && <p className="text-45">{errors.object_name}</p>}
+              </div>
+
+              <div className={`field-group ${errors.reference_no ? 'error-state' : ''}`}>
+                <label>PAP Code *</label>
+                <input
+                  type="text"
+                  placeholder="Enter the PAP Code"
+                  maxLength={PAP_CODE_MAX_LENGTH}
+                  autoComplete="off"
+                  value={activeItem.reference_no || ''}
+                  disabled={isViewMode}
+                  readOnly={!!linkedPapCode}
+                  title={linkedPapCode ? 'Locked: this project already has a PAP Code from an earlier attempt.' : undefined}
+                  onChange={e => {
+                    setActiveItem({ ...activeItem, reference_no: e.target.value });
+                    if (errors.reference_no) setErrors(prev => ({ ...prev, reference_no: undefined }));
+                  }}
+                />
+                {linkedPapCode && !isViewMode && (
+                  <p className="text-45" style={{ opacity: 0.75 }}>Locked to the PAP Code of the earlier attempt of this project.</p>
+                )}
+                {errors.reference_no && <p className="text-45">{errors.reference_no}</p>}
               </div>
 
               <div className="field-group">

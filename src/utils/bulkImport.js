@@ -25,7 +25,8 @@ import {
   BID_CRITERIA_OPTIONS,
   STRATEGY_OPTIONS,
   FAILED_BIDDING_MODE,
-  NEGOTIATED_CRITERIA
+  NEGOTIATED_CRITERIA,
+  EXPENSE_CLASS_OPTIONS
 } from './procurementOptions.js';
 
 // Re-exported so existing imports from bulkImport.js keep working.
@@ -50,6 +51,7 @@ export const COLUMNS = [
   { key: 'end_date', label: 'Contract Signing', match: /^end|contract signing/, width: 18, header: 'Contract Signing' },
   { key: 'delivery_period', label: 'Delivery period', match: /delivery|implementation/, width: 22, header: 'Expected Delivery/ Implementation Period' },
   { key: 'fund_source', label: 'Source of Funds', match: /fund/, width: 18, header: 'Source of Funds' },
+  { key: 'expense_class', label: 'MOOE / CO', match: /mooe|classification|expense/, width: 20, header: 'Budget Classification (MOOE / CO)', optional: true },
   { key: 'budget', label: 'Budget', match: /budget/, width: 24, header: 'Estimated Budget / Authorized Budgetary Allocation (PhP)' },
   { key: 'strategies', label: 'Strategies', match: /strateg/, width: 32, header: 'PROCUREMENT STRATEGIES AND TOOLS' },
   { key: 'supporting_documents', label: 'Supporting Docs', match: /supporting|attached/, width: 24, header: 'ATTACHED SUPPORTING DOCUMENTS', optional: true },
@@ -271,6 +273,12 @@ export function validateRow(raw) {
   if (fund.length < 2) errors.push('Source of Funds is required.');
   item.fund_source = fund;
 
+  // MOOE / CO classification. Optional: blank means N/A, same as the request form's default.
+  const expenseRaw = text('expense_class');
+  const expenseMatch = expenseRaw ? canonical(expenseRaw, EXPENSE_CLASS_OPTIONS) : 'N/A';
+  if (!expenseMatch) errors.push(`MOOE / CO must be one of: ${EXPENSE_CLASS_OPTIONS.join(', ')} (or left blank).`);
+  item.expense_class = expenseMatch || 'N/A';
+
   const budget = toBudget(raw.budget);
   if (!budget) {
     errors.push('Budget must be a valid number greater than 0.');
@@ -445,20 +453,21 @@ export async function downloadBulkTemplate({ ppmp_no, fiscal_year, end_user, is_
     { width: 22 }, // Col 12: Delivery
     { width: 18 }, // Col 13: Fund Source
     { width: 24 }, // Col 14: Budget
-    { width: 32 }, // Col 15: Strategies
-    { width: 24 }, // Col 16: Attached Docs
-    { width: 32 }, // Col 17: General Requirements
-    { width: 20 }  // Col 18: Remarks
+    { width: 20 }, // Col 15: MOOE / CO
+    { width: 32 }, // Col 16: Strategies
+    { width: 24 }, // Col 17: Attached Docs
+    { width: 32 }, // Col 18: General Requirements
+    { width: 20 }  // Col 19: Remarks
   ];
 
-  sheet.mergeCells('A1:R1');
+  sheet.mergeCells('A1:S1');
   const title = sheet.getCell('A1');
   title.value = `PROJECT PROCUREMENT MANAGEMENT PLAN (PPMP) NO. ${ppmpNo}`;
   title.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FF000000' } };
   title.alignment = { horizontal: 'center', vertical: 'middle' };
   sheet.getRow(1).height = 28;
 
-  sheet.mergeCells('A2:R2');
+  sheet.mergeCells('A2:S2');
   const checks = sheet.getCell('A2');
   checks.value = isFinal ? '[ ] INDICATIVE     [X] FINAL' : '[X] INDICATIVE     [ ] FINAL';
   checks.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF000000' } };
@@ -486,20 +495,20 @@ export async function downloadBulkTemplate({ ppmp_no, fiscal_year, end_user, is_
   sheet.mergeCells('H7:L7');
   sheet.getCell('H7').value = 'PROJECTED TIMELINE (MM/YYYY)';
 
-  sheet.mergeCells('M7:N7');
+  sheet.mergeCells('M7:O7');
   sheet.getCell('M7').value = 'FUNDING DETAILS';
 
-  sheet.mergeCells('O7:O8');
-  sheet.getCell('O7').value = 'PROCUREMENT STRATEGIES AND TOOLS';
-
   sheet.mergeCells('P7:P8');
-  sheet.getCell('P7').value = 'ATTACHED SUPPORTING DOCUMENTS';
+  sheet.getCell('P7').value = 'PROCUREMENT STRATEGIES AND TOOLS';
 
   sheet.mergeCells('Q7:Q8');
-  sheet.getCell('Q7').value = 'GENERAL REQUIREMENTS/MISCELLANEOUS/COMMON SUPPLIES AND EQUIPMENT';
+  sheet.getCell('Q7').value = 'ATTACHED SUPPORTING DOCUMENTS';
 
   sheet.mergeCells('R7:R8');
-  sheet.getCell('R7').value = 'REMARKS';
+  sheet.getCell('R7').value = 'GENERAL REQUIREMENTS/MISCELLANEOUS/COMMON SUPPLIES AND EQUIPMENT';
+
+  sheet.mergeCells('S7:S8');
+  sheet.getCell('S7').value = 'REMARKS';
   sheet.getRow(7).height = 24;
 
   // Subheaders (Row 8)
@@ -517,7 +526,8 @@ export async function downloadBulkTemplate({ ppmp_no, fiscal_year, end_user, is_
     'Contract Signing',
     'Expected Delivery/ Implementation Period',
     'Source of Funds',
-    'Estimated Budget / Authorized Budgetary Allocation (PhP)'
+    'Estimated Budget / Authorized Budgetary Allocation (PhP)',
+    'Budget Classification (MOOE / CO)'
   ];
   for (let i = 0; i < subHeaders.length; i++) {
     sheet.getRow(8).getCell(i + 1).value = subHeaders[i];
@@ -525,7 +535,7 @@ export async function downloadBulkTemplate({ ppmp_no, fiscal_year, end_user, is_
   sheet.getRow(8).height = 46;
 
   // Column numbers (Row 9)
-  for (let c = 1; c <= 18; c++) {
+  for (let c = 1; c <= 19; c++) {
     sheet.getRow(9).getCell(c).value = `Column ${c}`;
   }
   sheet.getRow(9).height = 18;
@@ -548,14 +558,52 @@ export async function downloadBulkTemplate({ ppmp_no, fiscal_year, end_user, is_
     };
   }
 
-  // Dropdown on General Requirements
-  for (let dv = 10; dv <= 14; dv++) {
-    sheet.getCell(`Q${dv}`).dataValidation = {
-      type: 'list',
-      allowBlank: true,
-      formulae: [`"${GENERAL_REQUIREMENT_OPTIONS.join(',')}"`]
-    };
-  }
+  // Dropdowns. The option lists live on a hidden "Lists" sheet (Excel limits typed-in lists to
+  // 255 characters, which the modes/criteria/strategies lists exceed). They are the same lists
+  // that are written on the Instructions sheet and that the importer validates against.
+  const listsSheet = workbook.addWorksheet('Lists');
+  listsSheet.state = 'hidden';
+  const dropdowns = [
+    { col: 'C', title: 'Type of Project', options: PROJECT_TYPES },
+    { col: 'E', title: 'Mode of Procurement', options: STANDARD_PROCUREMENT_MODES },
+    { col: 'F', title: 'Pre-Procurement Conference', options: ['Yes', 'No'] },
+    { col: 'G', title: 'Criteria for Bid Evaluation', options: BID_CRITERIA_OPTIONS },
+    { col: 'O', title: 'MOOE / CO', options: EXPENSE_CLASS_OPTIONS },
+    {
+      col: 'P',
+      title: 'Procurement Strategies',
+      options: STRATEGY_OPTIONS,
+      // One cell can hold several strategies separated by ";", so typing is allowed.
+      multi: true
+    },
+    { col: 'R', title: 'General Requirements', options: GENERAL_REQUIREMENT_OPTIONS }
+  ];
+  dropdowns.forEach((dd, i) => {
+    dd.options.forEach((opt, r) => { listsSheet.getCell(r + 1, i + 1).value = opt; });
+    const listLetter = String.fromCharCode(65 + i);
+    const range = `Lists!$${listLetter}$1:$${listLetter}$${dd.options.length}`;
+    for (let row = 10; row <= 14; row++) {
+      sheet.getCell(`${dd.col}${row}`).dataValidation = dd.multi
+        ? {
+            type: 'list',
+            allowBlank: true,
+            formulae: [range],
+            showErrorMessage: false,
+            showInputMessage: true,
+            promptTitle: dd.title,
+            prompt: 'Pick one from the list, or type several separated by a semicolon (;).'
+          }
+        : {
+            type: 'list',
+            allowBlank: true,
+            formulae: [range],
+            showErrorMessage: true,
+            errorStyle: 'stop',
+            errorTitle: dd.title,
+            error: `Please choose a value from the dropdown list (${dd.title}).`
+          };
+    }
+  });
 
   // Total Budget Row (Row 15)
   sheet.mergeCells('A15:M15');
@@ -580,7 +628,7 @@ export async function downloadBulkTemplate({ ppmp_no, fiscal_year, end_user, is_
 
   for (let rowIdx = 7; rowIdx <= 15; rowIdx++) {
     const rowObj = sheet.getRow(rowIdx);
-    for (let colIdx = 1; colIdx <= 18; colIdx++) {
+    for (let colIdx = 1; colIdx <= 19; colIdx++) {
       const cell = rowObj.getCell(colIdx);
       cell.border = thinBorder;
       if (rowIdx <= 9) {
@@ -588,7 +636,7 @@ export async function downloadBulkTemplate({ ppmp_no, fiscal_year, end_user, is_
         cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
       } else if (rowIdx >= 10 && rowIdx <= 14) {
         cell.font = { name: 'Arial', size: 9, color: { argb: 'FF000000' } };
-        const align = colIdx === 14 ? 'right' : colIdx >= 3 && colIdx <= 12 ? 'center' : 'left';
+        const align = colIdx === 14 ? 'right' : (colIdx >= 3 && colIdx <= 12) || colIdx === 15 ? 'center' : 'left';
         cell.alignment = { horizontal: align, vertical: 'middle', wrapText: true };
         if (colIdx === 14) cell.numFmt = '"₱ "#,##0.00';
         if (colIdx === 2) cell.numFmt = '0';
@@ -605,8 +653,8 @@ export async function downloadBulkTemplate({ ppmp_no, fiscal_year, end_user, is_
   sheet.getCell('I18').value = 'Endorsed by:';
   sheet.getCell('I18').font = { name: 'Arial', size: 9.5, bold: true };
 
-  sheet.getCell('O18').value = 'Certified Funds Available:';
-  sheet.getCell('O18').font = { name: 'Arial', size: 9.5, bold: true };
+  sheet.getCell('P18').value = 'Certified Funds Available:';
+  sheet.getCell('P18').font = { name: 'Arial', size: 9.5, bold: true };
 
   const sigUnderline = { top: { style: 'medium', color: { argb: 'FF000000' } } };
 
@@ -646,7 +694,7 @@ export async function downloadBulkTemplate({ ppmp_no, fiscal_year, end_user, is_
 
   makeSigBlock(1, 4, 'JAYMARK D. DUMIO', 'Signature over Printed Name', 'Focal, ICT Literacy Competency and Development Bureau X', true);
   makeSigBlock(9, 12, 'EUGENE C. RAPOSALA III', 'Signature over Printed Name', 'Chief, Technical Operations Division', false);
-  makeSigBlock(15, 18, 'BRYAN JOHN M. SABLAS', 'Signature over Printed Name', 'Budget Officer II', false);
+  makeSigBlock(16, 19, 'BRYAN JOHN M. SABLAS', 'Signature over Printed Name', 'Budget Officer II', false);
 
   // Instructions Sheet
   const help = workbook.addWorksheet('Instructions');
@@ -654,11 +702,13 @@ export async function downloadBulkTemplate({ ppmp_no, fiscal_year, end_user, is_
   const helpRows = [
     [`How to fill in the "${TEMPLATE_SHEET}" sheet`, ''],
     ['', ''],
-    ['Rows', 'One item per row in the numbered rows under the headers. Add more rows above the TOTAL BUDGET row if needed.'],
+    ['Rows', 'One item per row in the numbered rows under the headers. Add more rows above the TOTAL BUDGET row if needed (copy a filled row so its dropdowns come along).'],
+    ['Dropdowns', 'Type of Project, Mode of Procurement, Pre-Procurement, Criteria, MOOE / CO, Strategies and General Requirements have dropdown lists. The choices are listed at the bottom of this sheet.'],
     ['Object Code', 'Numbers only (e.g. 5020301002). The PAP Code is assigned automatically; do not enter it.'],
     ['Dates', 'Dates must be formatted as YYYY-MM-DD (e.g. 2026-10-01). Advertisement <= Bid Opening <= Notice of Award <= Contract Signing < Delivery.'],
     ['Budget', 'A positive number greater than 0. The mode must match the budget bracket.'],
-    ['Strategies', 'One or more allowed strategies separated by semicolon or newline.'],
+    ['MOOE / CO', `Choose ${EXPENSE_CLASS_OPTIONS.join(', ')} from the dropdown to classify the budget. Optional: leave blank for N/A.`],
+    ['Strategies', 'One or more allowed strategies separated by semicolon or newline. The dropdown lets you pick one; to use several, type them separated by a semicolon (;).'],
     ['Re-bids', 'Enter the usual mode (e.g. Competitive Bidding). If the same project (same description, same office) already has two competitive biddings, the system switches it to Negotiated Procurement – Two Failed Biddings automatically.'],
     ['Supporting Documents', 'Leave blank. Files cannot be imported via spreadsheet; attach them to each item via Edit before submitting.'],
     ['General Requirements', `Optional. Choose one of: ${GENERAL_REQUIREMENT_OPTIONS.join(', ')} (or leave blank).`],
@@ -729,7 +779,7 @@ export function commitImportedItems({ items, headerData = {}, user, targetRecord
     ...item,
     id: stamp + i,
     general_requirements: item.general_requirements || (isGassOffice(itemOffice) ? 'Common Supplies and Equipment' : ''),
-    expense_class: item.expense_class || 'N/A', // the form requires one; the template has no column for it
+    expense_class: item.expense_class || 'N/A', // from the template's MOOE / CO column (blank = N/A)
     supporting_documents: []
   }));
 

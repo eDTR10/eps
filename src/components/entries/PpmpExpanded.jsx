@@ -374,9 +374,13 @@ function EditableRow({ item, messages, toast, onField, onBlurField, onToggleStra
 
   return (
     <tr className="ep-item-row ep-item-row-editing">
-      {/* 1. Ref No. (assigned on first save) + Object Code */}
+      {/* 1. PAP Code (typed in) + Object Code */}
       <td>
-        <div>{item.reference_no || <span className="ep-none">Assigned on save</span>}</div>
+        <input
+          {...text('reference_no', { rest: { placeholder: 'PAP Code', autoComplete: 'off', maxLength: 40 } })}
+          aria-label="PAP Code"
+        />
+        {err('reference_no')}
         <input
           {...text('object_name', { rest: { placeholder: 'Object code', inputMode: 'numeric', autoComplete: 'off' } })}
           aria-label="Object code"
@@ -816,7 +820,7 @@ export default function PpmpExpanded({
           <table className={`excel-preview-table${showCS ? '' : ' ep-hide-cs'}`}>
             <thead>
               <tr>
-                <th rowSpan="3">Ref No.</th>
+                <th rowSpan="3">PAP Code</th>
                 <th colSpan={showCS ? 6 : 5}>PROCUREMENT PROJECT DETAILS</th>
                 <th colSpan="5">PROJECTED TIMELINE (MM/YYYY)</th>
                 <th colSpan="2">FUNDING DETAILS</th>

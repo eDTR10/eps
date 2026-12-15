@@ -32,6 +32,7 @@ import {
   filterEntryRecords,
   getApprovedEntryNumbers,
   getOffices,
+  getFiscalYears,
   getAppButtonInfo,
   getRecordDescriptionSummary,
   getRecordProjectTypeSummary,
@@ -195,9 +196,12 @@ export default function Entries() {
 
   const offices = useMemo(() => getOffices(records), [records]);
   // A stale office selection (that office's PPMPs are gone) falls back to All.
-  const activeFilters = offices.includes(filters.office) || filters.office === 'All'
-    ? filters
-    : { ...filters, office: 'All' };
+  const fiscalYears = useMemo(() => getFiscalYears(records), [records]);
+  const activeFilters = {
+    ...filters,
+    office: offices.includes(filters.office) || filters.office === 'All' ? filters.office : 'All',
+    fiscalYear: fiscalYears.includes(filters.fiscalYear) || filters.fiscalYear === 'All' ? filters.fiscalYear : 'All'
+  };
 
   const filteredRecords = useMemo(
     () => filterEntryRecords(records, activeFilters).sort((a, b) => b.id - a.id),
@@ -357,6 +361,13 @@ export default function Entries() {
                     <select value={activeFilters.office} onChange={setFilter('office')}>
                       <option value="All">All offices</option>
                       {offices.map((o) => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                  </label>
+                  <label className="db-filter-control">
+                    <span>Fiscal Year</span>
+                    <select value={activeFilters.fiscalYear} onChange={setFilter('fiscalYear')}>
+                      <option value="All">All years</option>
+                      {fiscalYears.map((y) => <option key={y} value={y}>FY {y}</option>)}
                     </select>
                   </label>
                   <label className="db-filter-control">

@@ -12,8 +12,10 @@ import {
   exceedsModeCeiling,
   budgetBracketMessage,
   isPpmpDraft,
-  claimEntryRef,
   findExistingReferenceInfo,
+  findPapCodeConflict,
+  normalizePapCode,
+  validatePapCodeText,
   updatePriorFailedBiddingRemarks,
   tagFailedAttempts
 } from './procurementRules.js';
@@ -62,7 +64,7 @@ export const STRATEGY_OPTIONS = [
 
 // Fields that can show a validation message.
 export const EDITABLE_FIELDS = [
-  'project_description', 'object_name', 'project_type', 'quantity_size', 'mode',
+  'project_description', 'object_name', 'reference_no', 'project_type', 'quantity_size', 'mode',
   'pre_procurement', 'bid_evaluation_criteria', 'start_date', 'bid_opening_date',
   'notice_of_award_date', 'end_date', 'delivery_period', 'fund_source', 'budget',
   'strategies', 'remarks'
@@ -88,7 +90,7 @@ export const newItemId = () => { idSeq += 1; return Date.now() + idSeq; };
 export function blankItem() {
   return {
     id: newItemId(),
-    project_description: '', object_name: '', project_type: '', quantity_size: '', mode: '',
+    project_description: '', object_name: '', reference_no: '', project_type: '', quantity_size: '', mode: '',
     pre_procurement: '', bid_evaluation_criteria: '', start_date: '',
     bid_opening_date: '', notice_of_award_date: '', end_date: '',
     delivery_period: '', fund_source: '', budget: '', strategies: [],
@@ -181,6 +183,9 @@ export function validateItem(item) {
   if (!text('object_name')) errors.object_name = 'Object Code is required.';
   else if (!/^\d+$/.test(text('object_name'))) errors.object_name = 'Object Code must be numbers only.';
 
+  const papError = validatePapCodeText(item.reference_no);
+  if (papError) errors.reference_no = papError;
+
   // Criteria is locked to "Negotiated" for automated failed-bidding items.
   if (!isFailedBiddingItem(item)) {
     if (!text('bid_evaluation_criteria')) errors.bid_evaluation_criteria = 'Select the criteria for bid evaluation.';
@@ -255,8 +260,9 @@ export function validateItem(item) {
 export function normalizeItemsForSave(items) {
   return items.map((it) => {
     const out = { ...it };
-    ['project_description', 'object_name', 'quantity_size', 'fund_source', 'general_requirements', 'remarks']
+    ['project_description', 'object_name', 'reference_no', 'quantity_size', 'fund_source', 'general_requirements', 'remarks']
       .forEach((key) => { out[key] = String(out[key] == null ? '' : out[key]).trim(); });
+    out.reference_no = normalizePapCode(out.reference_no);
     if (!isNaN(parseBudgetInput(out.budget))) {
       out.budget = String(out.budget).replace(/[,\s\u20B1]/g, '').replace(/^P/i, '');
     }
@@ -287,16 +293,30 @@ export function saveRecordItems(recordId, items) {
   }
 
   const next = items.map((it) => ({ ...it }));
-  // claimEntryRef reads this copy, so two new items of the same type
-  // get different numbers.
+  // PAP Codes are typed in by the user. Check them against every PPMP of the office
+  // (with this edit applied) so one code never ends up on two different projects.
   const pool = all.map((r, i) => (i === idx ? { ...r, items: next } : r));
+  for (const item of next) {
+    const clash = findPapCodeConflict(pool, item.reference_no, item.project_description, original.end_user, item.id);
+    if (clash) {
+      return {
+        success: false,
+        error: `PAP Code ${normalizePapCode(item.reference_no)} is already used by another project: "${clash}". Enter a different code.`
+      };
+    }
+  }
 
+  const relinked = [];
   next.forEach((item) => {
     const info = findExistingReferenceInfo(
-      item.project_description, item.project_type, original, original.end_user
+      item.project_description, item.project_type, original, original.end_user, item.id
     );
     if (info && info.reference_no) {
-      if (!item.reference_no) item.reference_no = info.reference_no;
+      // Same project as an earlier attempt: it keeps that attempt's PAP Code.
+      if (item.reference_no !== info.reference_no) {
+        relinked.push(`${item.reference_no} -> ${info.reference_no}`);
+        item.reference_no = info.reference_no;
+      }
       if (info.competitiveCount >= 2) {
         item.mode = FAILED_BIDDING_MODE;
         item.bid_evaluation_criteria = 'Negotiated';
@@ -305,9 +325,6 @@ export function saveRecordItems(recordId, items) {
           item.remarks = item.remarks ? `${item.remarks.trim()} ${autoRemark}` : autoRemark;
         }
       }
-    }
-    if (!item.reference_no) {
-      item.reference_no = claimEntryRef(pool, item.project_type, original.fiscal_year);
     }
   });
 
@@ -329,5 +346,10 @@ export function saveRecordItems(recordId, items) {
       error: 'Could not save - the attached files are too large for browser storage. Remove or shrink an attachment and try again.'
     };
   }
-  return { success: true, message: 'PPMP items saved.' };
+  return {
+    success: true,
+    message: relinked.length
+      ? `PPMP items saved. PAP Code kept the same as the earlier attempt of the same project (${relinked.join('; ')}).`
+      : 'PPMP items saved.'
+  };
 }
