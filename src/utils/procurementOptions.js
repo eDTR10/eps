@@ -25,12 +25,20 @@ export const NEGOTIATED_CRITERIA = 'Negotiated';
 export const BID_CRITERIA_OPTIONS = [
   'Lowest Calculated Responsive Bid (LCRB)',
   'Most Economically Advantageous Responsive Bid (MEARB)',
-  'Quality-Based Evaluation (QBE)',
-  'Quality-Cost Based Evaluation (QCBE)',
-  'Fixed Budget Selection (FBS)',
-  'Least-Cost Selection (LCS)',
-  'N/A'
+  'Most Advantageous Responsive Bid (MARB) / HRRB / SRRB',
+  'Lowest Comparative or Competitive Responsive Bid (LCCRB)'
 ];
+
+const BID_CRITERIA_LABELS = {
+  'Lowest Calculated Responsive Bid (LCRB)': 'Lowest Calculated Responsive Bid or LCRB',
+  'Most Economically Advantageous Responsive Bid (MEARB)': 'Most Economically Advantageous Responsive Bid or MEARB',
+  'Most Advantageous Responsive Bid (MARB) / HRRB / SRRB': 'Most Advantageous Responsive Bid or MARB / Highest Rated Responsive Bid or HRRB / Single Rated Responsive Bid or SRRB',
+  'Lowest Comparative or Competitive Responsive Bid (LCCRB)': 'Lowest Comparative or Competitive Responsive Bid or LCCRB'
+};
+
+export function getBidCriteriaLabel(criteria) {
+  return BID_CRITERIA_LABELS[criteria] || criteria;
+}
 
 // NOTE: this is the longer list that was in bulkImport.js. Compare it with
 // the options in your ORIGINAL HTML form and trim/extend it once, here.

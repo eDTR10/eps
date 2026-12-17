@@ -21,6 +21,8 @@ A centralized web application developed for the **Department of Information and 
   - Cross-references project descriptions across approved PPMP records for the requesting office.
   - Automatically locks the 3rd attempt to **Negotiated Procurement – Two Failed Biddings** with **Negotiated** evaluation criteria.
   - Automatically prepends and tags previous attempts with `[1st Failure]` and `[2nd Failure]`.
+- **IRR References in Mode Selection**: Procurement mode choices display their RA 12009 IRR section numbers (for example, Small Value Procurement, Sec. 34) while retaining the existing stored mode values.
+- **Bid Evaluation Criteria**: The request form, inline editor, and bulk-import template share criteria for LCRB, MEARB, MARB/HRRB/SRRB, and LCCRB.
 - **Budget Threshold & Bracket Enforcement**:
   - **Direct Acquisition (Sec. 32)**: Up to ₱200,000.00 for NGAs.
   - **Small Value Procurement (SVP) (Sec. 31)**: ₱200,001.00 to ₱2,000,000.00.

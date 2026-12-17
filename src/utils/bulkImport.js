@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import {
   PROCUREMENT_MODE_RULES,
   STANDARD_PROCUREMENT_MODES,
+  getProcurementModeLabel,
   isBracketMismatch,
   exceedsModeCeiling,
   budgetBracketMessage,
@@ -23,6 +24,7 @@ import {
   PROJECT_TYPES,
   GENERAL_REQUIREMENT_OPTIONS,
   BID_CRITERIA_OPTIONS,
+  getBidCriteriaLabel,
   STRATEGY_OPTIONS,
   FAILED_BIDDING_MODE,
   NEGOTIATED_CRITERIA,
@@ -74,6 +76,22 @@ function canonical(value, allowedList) {
     if (allowedList[i].toLowerCase() === v) return allowedList[i];
   }
   return null;
+}
+
+function canonicalMode(value) {
+  const v = str(value).toLowerCase();
+  if (!v) return null;
+  return STANDARD_PROCUREMENT_MODES.find(mode =>
+    mode.toLowerCase() === v || getProcurementModeLabel(mode).toLowerCase() === v
+  ) || null;
+}
+
+function canonicalBidCriteria(value) {
+  const v = str(value).toLowerCase();
+  if (!v) return null;
+  return BID_CRITERIA_OPTIONS.find(criteria =>
+    criteria.toLowerCase() === v || getBidCriteriaLabel(criteria).toLowerCase() === v
+  ) || null;
 }
 
 export function toIsoDate(v) {
@@ -211,7 +229,7 @@ export function validateRow(raw) {
   // Same list the form offers. "Two Failed Biddings" can NOT be typed in the file:
   // it is assigned automatically at import when the system finds two earlier
   // competitive biddings of the same project (RA 12009 Sec. 33).
-  const mode = canonical(raw.mode, STANDARD_PROCUREMENT_MODES);
+  const mode = canonicalMode(raw.mode);
   if (!mode) {
     errors.push(
       /failed\s+bidding/i.test(str(raw.mode))
@@ -225,7 +243,7 @@ export function validateRow(raw) {
   if (!pre) errors.push('Pre-Procurement Conference must be Yes or No.');
   item.pre_procurement = pre || '';
 
-  const criteria = canonical(raw.bid_evaluation_criteria, BID_CRITERIA_OPTIONS);
+  const criteria = canonicalBidCriteria(raw.bid_evaluation_criteria);
   if (!criteria) {
     errors.push(
       str(raw.bid_evaluation_criteria).toLowerCase() === NEGOTIATED_CRITERIA.toLowerCase()
@@ -565,9 +583,9 @@ export async function downloadBulkTemplate({ ppmp_no, fiscal_year, end_user, is_
   listsSheet.state = 'hidden';
   const dropdowns = [
     { col: 'C', title: 'Type of Project', options: PROJECT_TYPES },
-    { col: 'E', title: 'Mode of Procurement', options: STANDARD_PROCUREMENT_MODES },
+    { col: 'E', title: 'Mode of Procurement', options: STANDARD_PROCUREMENT_MODES.map(getProcurementModeLabel) },
     { col: 'F', title: 'Pre-Procurement Conference', options: ['Yes', 'No'] },
-    { col: 'G', title: 'Criteria for Bid Evaluation', options: BID_CRITERIA_OPTIONS },
+    { col: 'G', title: 'Criteria for Bid Evaluation', options: BID_CRITERIA_OPTIONS.map(getBidCriteriaLabel) },
     { col: 'O', title: 'MOOE / CO', options: EXPENSE_CLASS_OPTIONS },
     {
       col: 'P',
@@ -715,9 +733,9 @@ export async function downloadBulkTemplate({ ppmp_no, fiscal_year, end_user, is_
     ['Do Not Change', 'Do not rename header rows, the sheet name, or the signature blocks.'],
     ['', ''],
     ['Type of the Project', PROJECT_TYPES.join('\n')],
-    ['Recommended Mode of Procurement', STANDARD_PROCUREMENT_MODES.join('\n')],
+    ['Recommended Mode of Procurement', STANDARD_PROCUREMENT_MODES.map(getProcurementModeLabel).join('\n')],
     ['Pre-Procurement Conference', 'Yes\nNo'],
-    ['Criteria for Bid Evaluation', BID_CRITERIA_OPTIONS.join('\n')],
+    ['Criteria for Bid Evaluation', BID_CRITERIA_OPTIONS.map(getBidCriteriaLabel).join('\n')],
     ['Procurement Strategies and Tools', STRATEGY_OPTIONS.join('\n')]
   ];
 

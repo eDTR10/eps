@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import {
   parseBudgetNumber,
   STANDARD_PROCUREMENT_MODES,
+  getProcurementModeLabel,
   isBracketMismatch,
   exceedsModeCeiling,
   budgetBracketMessage,
@@ -45,6 +46,7 @@ import FileStore from '../../utils/fileStore.js';
 import { getNextPpmpNumber } from '../../utils/ppmpNumber.js';
 import {
   BID_CRITERIA_OPTIONS,
+  getBidCriteriaLabel,
   STRATEGY_OPTIONS,
   GENERAL_REQUIREMENT_OPTIONS as GENERAL_REQ_OPTIONS,
   EXPENSE_CLASS_OPTIONS
@@ -1303,21 +1305,21 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
                 >
                   <option value="">Select mode...</option>
                   {STANDARD_PROCUREMENT_MODES.map(m => (
-                    <option key={m} value={m}>{m}</option>
+                    <option key={m} value={m}>{getProcurementModeLabel(m)}</option>
                   ))}
                   {(activeItem.mode?.includes('Two Failed Biddings') || !!failedBiddingWarning) && (
                     <option value={activeItem.mode || 'Negotiated Procurement – Two Failed Biddings'}>
-                      {activeItem.mode || 'Negotiated Procurement – Two Failed Biddings'}
+                      {getProcurementModeLabel(activeItem.mode || 'Negotiated Procurement – Two Failed Biddings')}
                     </option>
                   )}
                   {activeItem.mode &&
                     !STANDARD_PROCUREMENT_MODES.includes(activeItem.mode) &&
                     !activeItem.mode.includes('Two Failed Biddings') && (
-                      <option value={activeItem.mode}>{activeItem.mode}</option>
+                      <option value={activeItem.mode}>{getProcurementModeLabel(activeItem.mode)}</option>
                   )}
                 </select>
                 <p className="mode-hint">
-                  Recommended by budget: &le;&#8369;199,999 &rarr; Direct Acquisition &middot; &#8369;200,000&ndash;&#8369;1,999,999 &rarr; Small Value Procurement (SVP) &middot; &#8369;2,000,000 and above &rarr; Competitive Bidding
+                  Threshold by budget: &le;&#8369;199,999 &rarr; Direct Acquisition &middot; &#8369;200,000&ndash;&#8369;1,999,999 &rarr; Small Value Procurement (SVP) &middot; &#8369;2,000,000 and above &rarr; Competitive Bidding
                 </p>
                 {errors.mode && <p className="text-45">{errors.mode}</p>}
               </div>
@@ -1340,7 +1342,7 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
                   onChange={e => setActiveItem({ ...activeItem, bid_evaluation_criteria: e.target.value })}
                 >
                   <option value="">Select Criteria for Bid Evaluation...</option>
-                  {BID_CRITERIA_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                  {BID_CRITERIA_OPTIONS.map(opt => <option key={opt} value={opt}>{getBidCriteriaLabel(opt)}</option>)}
                   {activeItem.bid_evaluation_criteria === 'Negotiated' && <option value="Negotiated">Negotiated</option>}
                 </select>
                 {errors.bid_evaluation_criteria && <p className="text-45">{errors.bid_evaluation_criteria}</p>}

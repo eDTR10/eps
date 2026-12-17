@@ -19,6 +19,7 @@ import {
   updatePriorFailedBiddingRemarks,
   tagFailedAttempts
 } from './procurementRules.js';
+import { BID_CRITERIA_OPTIONS } from './procurementOptions.js';
 
 // ------------------------------------------------------------
 // Option lists
@@ -45,14 +46,7 @@ export const MODE_GROUPS = [
 
 export const FAILED_BIDDING_MODE = 'Negotiated Procurement – Two Failed Biddings';
 
-export const CRITERIA_OPTIONS = [
-  'Lowest Calculated Responsive Bid (LCRB)',
-  'Most Economically Advantageous Responsive Bid (MEARB)',
-  'Most Advantageous Responsive Bid (MARB) / HRRB / SRRB',
-  'Lowest Comparative or Competitive Responsive Bid (LCCRB)',
-  'Negotiated',
-  'N/A'
-];
+export const CRITERIA_OPTIONS = BID_CRITERIA_OPTIONS;
 
 export const STRATEGY_OPTIONS = [
   'Life Cycle Assessment (LCA) and LCCA', 'Subcontracting', 'Multi-Year Contracting',
@@ -236,7 +230,7 @@ export function validateItem(item) {
         errors.mode = budgetBracketMessage(modeVal, budgetNumber);
         errors.budget = errors.mode;
       } else if (modeVal === 'Shopping') {
-        errors.mode = 'Budget exceeds ₱2,000,000.00 ceiling for Shopping (RA 12009 Sec. 30).';
+        errors.mode = 'Budget exceeds ₱2,000,000.00 ceiling for the legacy Shopping mode.';
         errors.budget = errors.mode;
       }
     }

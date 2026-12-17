@@ -97,7 +97,7 @@ export const PROCUREMENT_MODE_RULES = {
     minBudget: 0.01,
     maxBudget: 200000,
     allowedTypes: ['Goods', 'Infrastructure', 'Consulting Services'],
-    legalBasis: 'RA 12009 Sec. 32',
+    legalBasis: 'RA 12009 IRR Sec. 32',
     bracketLabel: '₱0 – ₱199,999'
   },
   'Small Value Procurement (SVP)': {
@@ -105,7 +105,7 @@ export const PROCUREMENT_MODE_RULES = {
     minBudget: 0.01,
     maxBudget: 2000000,
     allowedTypes: ['Goods', 'Infrastructure', 'Consulting Services'],
-    legalBasis: 'RA 12009 Sec. 31',
+    legalBasis: 'RA 12009 IRR Sec. 34',
     bracketLabel: '₱200,000 – ₱1,999,999'
   },
   'Shopping': {
@@ -113,7 +113,6 @@ export const PROCUREMENT_MODE_RULES = {
     minBudget: 0.01,
     maxBudget: 2000000,
     allowedTypes: ['Goods'],
-    legalBasis: 'RA 12009 Sec. 30',
     bracketLabel: '₱0 – ₱2,000,000 (Goods only)'
   },
   'Competitive Bidding': {
@@ -121,7 +120,7 @@ export const PROCUREMENT_MODE_RULES = {
     minBudget: 0.01,
     maxBudget: Infinity,
     allowedTypes: ['Goods', 'Infrastructure', 'Consulting Services'],
-    legalBasis: 'RA 12009 Sec. 15',
+    legalBasis: 'RA 12009 IRR Sec. 27',
     bracketLabel: '₱2,000,000 and above'
   },
   'Repeat Order': {
@@ -129,21 +128,21 @@ export const PROCUREMENT_MODE_RULES = {
     minBudget: 0.01,
     maxBudget: Infinity,
     allowedTypes: ['Goods'],
-    legalBasis: 'RA 12009 Sec. 29'
+    legalBasis: 'RA 12009 IRR Sec. 33'
   },
   'Direct Contracting': {
     mode: 'Direct Contracting',
     minBudget: 0.01,
     maxBudget: Infinity,
     allowedTypes: ['Goods', 'Consulting Services'],
-    legalBasis: 'RA 12009 Sec. 28'
+    legalBasis: 'RA 12009 IRR Sec. 31'
   },
   'Negotiated Procurement': {
     mode: 'Negotiated Procurement',
     minBudget: 0.01,
     maxBudget: Infinity,
     allowedTypes: ['Goods', 'Infrastructure', 'Consulting Services'],
-    legalBasis: 'RA 12009 Sec. 33',
+    legalBasis: 'RA 12009 IRR Sec. 35',
     bracketLabel: 'Negotiated Procurement'
   },
   'Negotiated Procurement – Two Failed Biddings': {
@@ -151,7 +150,7 @@ export const PROCUREMENT_MODE_RULES = {
     minBudget: 0.01,
     maxBudget: Infinity,
     allowedTypes: ['Goods', 'Infrastructure', 'Consulting Services'],
-    legalBasis: 'RA 12009 Sec. 33',
+    legalBasis: 'RA 12009 IRR Sec. 35',
     bracketLabel: 'Two failed biddings (Sec. 33)'
   },
   'Negotiated Procurement - Two Failed Biddings': {
@@ -159,10 +158,29 @@ export const PROCUREMENT_MODE_RULES = {
     minBudget: 0.01,
     maxBudget: Infinity,
     allowedTypes: ['Goods', 'Infrastructure', 'Consulting Services'],
-    legalBasis: 'RA 12009 Sec. 33',
+    legalBasis: 'RA 12009 IRR Sec. 35',
     bracketLabel: 'Two failed biddings (Sec. 33)'
   }
 };
+
+export const PROCUREMENT_MODE_IRR_SECTIONS = {
+  'Competitive Bidding': 27,
+  'Limited Source Bidding': 28,
+  'Competitive Dialogue': 29,
+  'Direct Contracting': 31,
+  'Direct Acquisition': 32,
+  'Repeat Order': 33,
+  'Small Value Procurement (SVP)': 34,
+  'Negotiated Procurement': 35,
+  'Negotiated Procurement – Two Failed Biddings': 35,
+  'Negotiated Procurement - Two Failed Biddings': 35
+};
+
+export function getProcurementModeLabel(mode) {
+  const section = PROCUREMENT_MODE_IRR_SECTIONS[mode];
+  if (section) return `${mode} - Sec. ${section}`;
+  return mode === 'Shopping' ? 'Shopping (legacy mode)' : mode;
+}
 
 export const STANDARD_PROCUREMENT_MODES = [
   'Direct Acquisition',

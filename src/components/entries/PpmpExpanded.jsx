@@ -15,7 +15,8 @@ import {
   getRecommendedMode,
   isBracketMismatch,
   MODE_BUDGET_BRACKETS,
-  isGassPpmp
+  isGassPpmp,
+  getProcurementModeLabel
 } from '../../utils/procurementRules.js';
 import { canDeleteRecord } from '../../utils/dashboardHelpers.js';
 import {
@@ -55,6 +56,7 @@ import {
   downloadStoredDoc,
   screenFiles
 } from '../../utils/itemDocs.js';
+import { getBidCriteriaLabel } from '../../utils/procurementOptions.js';
 
 const CS_COLUMNS = [6, 14]; // Criteria + Strategies: Draft-only columns
 
@@ -419,15 +421,15 @@ function EditableRow({ item, messages, toast, onField, onBlurField, onToggleStra
         {locked ? (
           <input
             type="text" className="ep-input" readOnly disabled style={lockedStyle}
-            value={item.mode || FAILED_BIDDING_MODE}
-            title="Locked: Automated under RA 12009 Sec. 33 (Two Failed Biddings)"
+            value={getProcurementModeLabel(item.mode || FAILED_BIDDING_MODE)}
+            title="Locked: Automated under RA 12009 IRR Sec. 35 (Two Failed Biddings)"
           />
         ) : (
           <select {...pick('mode')}>
             <option value="">Select mode...</option>
             {MODE_GROUPS.map((g) => (
               <optgroup key={g.label} label={g.label}>
-                {g.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                {g.options.map((o) => <option key={o} value={o}>{getProcurementModeLabel(o)}</option>)}
               </optgroup>
             ))}
           </select>
@@ -452,7 +454,7 @@ function EditableRow({ item, messages, toast, onField, onBlurField, onToggleStra
         ) : (
           <select {...pick('bid_evaluation_criteria')}>
             <option value="">Select...</option>
-            {CRITERIA_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+            {CRITERIA_OPTIONS.map((c) => <option key={c} value={c}>{getBidCriteriaLabel(c)}</option>)}
           </select>
         )}
         {err('bid_evaluation_criteria')}
@@ -896,7 +898,7 @@ export default function PpmpExpanded({
                       <td>{it.project_description || ''}</td>
                       <td>{it.project_type || ''}</td>
                       <td>{it.quantity_size || ''}</td>
-                      <td>{it.mode || ''}</td>
+                      <td>{getProcurementModeLabel(it.mode || '')}</td>
                       <td>{it.pre_procurement || ''}</td>
                       <td className="ep-cs-col">{showCS ? (it.bid_evaluation_criteria || 'N/A') : ''}</td>
                       <td>{it.start_date || ''}</td>
