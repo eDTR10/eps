@@ -4,7 +4,12 @@
 // `notify` is an optional callback (e.g. your toast setter) for progress messages.
 
 import ExcelJS from 'exceljs';
-import { getRecordItems, parseBudgetNumber, calculateDeduplicatedBudget } from './procurementRules.js';
+import {
+  getRecordItems,
+  parseBudgetNumber,
+  calculateDeduplicatedBudget,
+  getSupportingDocumentRequirement
+} from './procurementRules.js';
 
 const BLACK = { argb: 'FF000000' };
 const THIN = { style: 'thin', color: BLACK };
@@ -148,7 +153,7 @@ function buildPpmpWorksheet(workbook, record, sheetTitle) {
       parseBudgetNumber(it.budget),
       Array.isArray(it.strategies) ? it.strategies.join('\n') : (it.strategies || ''),
       Array.isArray(it.supporting_documents)
-        ? it.supporting_documents.map((d) => d.name || 'Document').join('\n')
+        ? it.supporting_documents.map((d) => `${getSupportingDocumentRequirement(d, it.project_type)}: ${d.name || 'Document'}`).join('\n')
         : '',
       it.general_requirements || '',
       it.remarks || ''

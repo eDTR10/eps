@@ -47,14 +47,42 @@ export function getApprovalStep(stage, record) {
   return getEffectiveApprovalChain(record).find(step => step.role === activeStage) || null;
 }
 
-export const PROJECT_TYPE_DOC_LABELS = {
-  'Goods': 'Technical Specifications',
-  'Consulting Services': 'Terms of Reference',
-  'Infrastructure': 'Scope of Work'
+export const REQUIRED_DOCUMENTS_BY_PROJECT_TYPE = {
+  Goods: ['Technical Specifications', 'Detailed Cost Breakdown', 'Market Scoping'],
+  Infrastructure: [
+    'Scope of Work',
+    'Detailed Engineering',
+    'Bill of Quantities',
+    'Detailed Cost Breakdown',
+    'Market Scoping'
+  ],
+  'Consulting Services': [
+    'Terms of Reference',
+    'Shortlisting Criteria',
+    'Evaluation Criteria',
+    'Detailed Cost Breakdown',
+    'Market Scoping'
+  ]
 };
 
+export function getRequiredDocuments(projectType) {
+  return REQUIRED_DOCUMENTS_BY_PROJECT_TYPE[projectType] || [];
+}
+
 export function getRequiredDocLabel(projectType) {
-  return PROJECT_TYPE_DOC_LABELS[projectType] || 'supporting document';
+  return getRequiredDocuments(projectType)[0] || 'supporting document';
+}
+
+export function getSupportingDocumentRequirement(doc, projectType) {
+  // Legacy untagged uploads were the first required document for their project type.
+  return String(doc?.requirement || '').trim() || getRequiredDocLabel(projectType);
+}
+
+export function getMissingRequiredDocuments(item) {
+  const required = getRequiredDocuments(item?.project_type);
+  const docs = Array.isArray(item?.supporting_documents) ? item.supporting_documents : [];
+  const attached = new Set(docs.map(doc => getSupportingDocumentRequirement(doc, item?.project_type)));
+  return required.filter(requirement => !attached.has(requirement));
 }
 
 export function itemHasSupportingDocument(item) {
@@ -63,8 +91,12 @@ export function itemHasSupportingDocument(item) {
 
 export function getItemsMissingDocuments(record) {
   return getRecordItems(record)
-    .map((item, index) => ({ number: index + 1, item }))
-    .filter(entry => !itemHasSupportingDocument(entry.item));
+    .map((item, index) => ({
+      number: index + 1,
+      item,
+      missingRequirements: getMissingRequiredDocuments(item)
+    }))
+    .filter(entry => entry.missingRequirements.length > 0);
 }
 
 export function getItemsBudgetModeMismatch(record) {
@@ -86,9 +118,9 @@ export function buildBudgetMismatchMessage(list) {
 }
 
 export function buildMissingDocsMessage(missing) {
-  const shown = missing.slice(0, 3).map(m => `Item ${m.number} (${getRequiredDocLabel(m.item.project_type)})`);
+  const shown = missing.slice(0, 3).map(m => `Item ${m.number} (${m.missingRequirements.join(', ')})`);
   const more = missing.length - shown.length;
-  return `Attach a supporting document before submitting: ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}. Open the PPMP and press Edit on each item.`;
+  return `Attach all required documents before submitting: ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}. Open the PPMP and press Edit on each item.`;
 }
 
 export const PROCUREMENT_MODE_RULES = {

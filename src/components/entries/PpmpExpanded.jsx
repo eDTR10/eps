@@ -8,10 +8,11 @@ import {
   parseBudgetNumber,
   formatPesoExact,
   calculateDeduplicatedBudget,
-  itemHasSupportingDocument,
   getItemsMissingDocuments,
   getItemsBudgetModeMismatch,
-  getRequiredDocLabel,
+  getRequiredDocuments,
+  getMissingRequiredDocuments,
+  getSupportingDocumentRequirement,
   getRecommendedMode,
   isBracketMismatch,
   MODE_BUDGET_BRACKETS,
@@ -85,10 +86,11 @@ const RemoveIcon = ({ size = 11 }) => (
 
 // One attached file: the name opens it, the arrow downloads it. A file whose
 // contents were never stored shows as plain text.
-function DocItem({ doc, toast, onRemove }) {
+function DocItem({ doc, toast, onRemove, requirementLabel }) {
   const name = (doc && doc.name) || 'Document';
   return (
     <li className={hasStoredContent(doc) || onRemove ? 'ep-doc-item' : undefined}>
+      {requirementLabel && <span className="ep-doc-requirement-label">{requirementLabel}</span>}
       {hasStoredContent(doc) ? (
         <>
           <button type="button" className="ep-doc-link" title={`Open ${name}`} onClick={() => openStoredDoc(doc, toast)}>
@@ -116,7 +118,14 @@ const Docs = ({ item, toast }) => {
   if (docs.length === 0) return <span className="ep-none">None</span>;
   return (
     <ul className="ep-list ep-doc-list">
-      {docs.map((d, i) => <DocItem key={i} doc={d} toast={toast} />)}
+      {docs.map((d, i) => (
+        <DocItem
+          key={d.fileId || i}
+          doc={d}
+          toast={toast}
+          requirementLabel={getSupportingDocumentRequirement(d, item.project_type)}
+        />
+      ))}
     </ul>
   );
 };
@@ -238,8 +247,8 @@ function Toolbar({
     <div className="ep-toolbar">
       <div className="ep-toolbar-status">
         {missing.length > 0 && (
-          <span className="ep-doc-warning" title="Submit for Approval is blocked until every item has a supporting document">
-            {plural(missing.length, 'item needs', 'items need')} a supporting document
+          <span className="ep-doc-warning" title="Submit for Approval is blocked until every required attachment is uploaded">
+            {plural(missing.length, 'item is', 'items are')} missing required attachments
           </span>
         )}
         {mismatch.length > 0 && (
@@ -316,32 +325,65 @@ function BracketHint({ item }) {
 }
 
 function DocEditor({ item, toast, onPick, onRemoveDoc }) {
-  const inputRef = useRef(null);
+  const inputRefs = useRef({});
   const docs = Array.isArray(item.supporting_documents) ? item.supporting_documents : [];
-  const required = PROJECT_TYPES.includes(item.project_type) ? getRequiredDocLabel(item.project_type) : '';
+  const required = PROJECT_TYPES.includes(item.project_type) ? getRequiredDocuments(item.project_type) : [];
+  const groupedDocs = (requirement) => docs
+    .map((doc, index) => ({ doc, index }))
+    .filter(({ doc }) => getSupportingDocumentRequirement(doc, item.project_type) === requirement);
+  const otherDocs = docs
+    .map((doc, index) => ({ doc, index }))
+    .filter(({ doc }) => !required.includes(getSupportingDocumentRequirement(doc, item.project_type)));
 
   return (
     <div className="ep-doc-cell-body">
-      {docs.length === 0 ? (
-        <span className="ep-none">None attached</span>
-      ) : (
-        <ul className="ep-list ep-doc-list">
-          {docs.map((d, i) => (
-            <DocItem key={d.fileId || i} doc={d} toast={toast} onRemove={() => onRemoveDoc(item.id, i)} />
-          ))}
-        </ul>
+      {required.length === 0 ? (
+        <span className="ep-none">Select a project type to see required attachments.</span>
+      ) : required.map((requirement) => {
+        const requirementDocs = groupedDocs(requirement);
+        return (
+          <div className="ep-doc-requirement" key={requirement}>
+            <strong>{requirement}</strong>
+            <span className={requirementDocs.length ? 'ep-doc-status is-attached' : 'ep-doc-status'}>
+              {requirementDocs.length ? 'Attached' : 'Required'}
+            </span>
+            {requirementDocs.length > 0 && (
+              <ul className="ep-list ep-doc-list">
+                {requirementDocs.map(({ doc, index }) => (
+                  <DocItem key={doc.fileId || index} doc={doc} toast={toast} onRemove={() => onRemoveDoc(item.id, index)} />
+                ))}
+              </ul>
+            )}
+            <input
+              ref={(el) => { inputRefs.current[requirement] = el; }}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => { onPick(item.id, requirement, e.target.files); e.target.value = ''; }}
+            />
+            <button type="button" className="ep-doc-attach-btn" onClick={() => inputRefs.current[requirement]?.click()}>
+              + Upload {requirement}
+            </button>
+            <span className="ep-doc-hint">Max {formatFileSize(MAX_FILE_SIZE)} per file, 50MB total per item.</span>
+          </div>
+        );
+      })}
+      {otherDocs.length > 0 && (
+        <div className="ep-doc-requirement ep-doc-other">
+          <strong>Other attached files</strong>
+          <ul className="ep-list ep-doc-list">
+            {otherDocs.map(({ doc, index }) => (
+              <DocItem
+                key={doc.fileId || index}
+                doc={doc}
+                toast={toast}
+                requirementLabel={getSupportingDocumentRequirement(doc, item.project_type)}
+                onRemove={() => onRemoveDoc(item.id, index)}
+              />
+            ))}
+          </ul>
+        </div>
       )}
-      <input
-        ref={inputRef} type="file" multiple hidden
-        onChange={(e) => { onPick(item.id, e.target.files); e.target.value = ''; }}
-      />
-      <button type="button" className="ep-doc-attach-btn" onClick={() => inputRef.current && inputRef.current.click()}>
-        + Attach file
-      </button>
-      <div className="ep-doc-hint">
-        {required ? `Required: ${required}. ` : 'Pick a project type to see the required document. '}
-        Max {formatFileSize(MAX_FILE_SIZE)} per file.
-      </div>
     </div>
   );
 }
@@ -684,12 +726,16 @@ export default function PpmpExpanded({
   };
 
   /* ---------------- supporting documents ---------------- */
-  const pickFiles = (id, fileList) => {
+  const pickFiles = (id, requirement, fileList) => {
     const files = Array.from(fileList || []);
     const item = draft && draft.items.find((it) => it.id === id);
     if (!item || files.length === 0) return;
 
-    const { accepted, problems } = screenFiles(files, item.supporting_documents, pending.bytes);
+    const docsForScreening = (item.supporting_documents || []).map((doc) => ({
+      ...doc,
+      requirement: getSupportingDocumentRequirement(doc, item.project_type)
+    }));
+    const { accepted, problems } = screenFiles(files, docsForScreening, pending.bytes, requirement);
     if (problems.length) toast(problems[0] + (problems.length > 1 ? ` (+${problems.length - 1} more)` : ''));
 
     const session = editSession.current;
@@ -706,7 +752,7 @@ export default function PpmpExpanded({
           return;
         }
         addedFiles.current.push(fileId);
-        const doc = { name: file.name, size: file.size, type: file.type || '', fileId };
+        const doc = { name: file.name, size: file.size, type: file.type || '', fileId, requirement };
         setDraft((d) => d && ({
           ...d,
           items: d.items.map((it) => (it.id === id
@@ -891,7 +937,8 @@ export default function PpmpExpanded({
               ) : (
                 items.map((it, idx) => {
                   if (!itemMatchesFilter(it, eff, showCS)) return null;
-                  const needsDoc = !itemHasSupportingDocument(it) && showCS;
+                  const missingRequirements = showCS ? getMissingRequiredDocuments(it) : [];
+                  const needsDoc = missingRequirements.length > 0;
                   return (
                     <tr key={it.id ?? idx} className="ep-item-row">
                       <td>{it.reference_no || '—'}</td>
@@ -912,14 +959,15 @@ export default function PpmpExpanded({
                         {showCS ? <List values={it.strategies} /> : ''}
                       </td>
                       <td>
-                        {needsDoc ? (
+                        {needsDoc && (
                           <span
                             className="ep-none ep-needs-doc"
-                            title={`Required before this PPMP can be submitted: ${getRequiredDocLabel(it.project_type)}`}
+                            title={`Required before this PPMP can be submitted: ${missingRequirements.join(', ')}`}
                           >
-                            Needs document
+                            Missing: {missingRequirements.join(', ')}
                           </span>
-                        ) : <Docs item={it} toast={toast} />}
+                        )}
+                        <Docs item={it} toast={toast} />
                       </td>
                       <td>{it.general_requirements || ''}</td>
                       <td>{it.remarks || ''}</td>

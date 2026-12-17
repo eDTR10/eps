@@ -367,6 +367,62 @@
     color: var(--db-text-faint, #5B6478);
 }
 
+.db-modal .required-doc-slot {
+    margin: 10px 0;
+    padding: 12px;
+    border: 1px solid var(--db-field-border, rgba(255,255,255,0.12));
+    border-radius: 9px;
+    background: var(--db-card-alt, #0F172A);
+}
+
+.db-modal .required-doc-slot.is-missing {
+    border-color: rgba(248, 113, 113, 0.55);
+}
+
+.db-modal .required-doc-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+}
+
+.db-modal .required-doc-heading span {
+    flex-shrink: 0;
+    color: var(--db-text-faint, #8B94A8);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.db-modal .required-doc-slot.is-complete .required-doc-heading span {
+    color: #34D399;
+}
+
+.db-modal .upload-requirement-btn,
+.db-modal .uploaded-file-action {
+    margin-top: 8px;
+    padding: 6px 10px;
+    border: 1px solid var(--db-field-border, rgba(255,255,255,0.2));
+    border-radius: 6px;
+    background: var(--db-card, #111A2E);
+    color: var(--db-accent, #60A5FA);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.db-modal .upload-requirement-btn:hover,
+.db-modal .uploaded-file-action:hover {
+    border-color: var(--db-accent, #3B82F6);
+}
+
+.db-modal .uploaded-file-action {
+    background: none;
+    border: none;
+    padding: 2px 6px;
+}
+
 /* ---------------- Footer buttons ---------------- */
 
 .db-modal .footer-actions {
@@ -1087,10 +1143,11 @@
 .db-modal .upload-link { color: #0088ff; font-weight: 600; }
 .db-modal .uploaded-file-list { list-style: none; margin: 10px 0 0; padding: 0; }
 .db-modal .uploaded-file-item {
-  display: flex; align-items: center; gap: 12px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
   padding: 8px 12px; border-radius: 8px; margin-top: 8px; font-size: 13px;
 }
 .db-modal .uploaded-file-info { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-modal .uploaded-file-requirement { flex-basis: 100%; color: var(--db-text-faint, #8B94A8); font-size: 11px; font-weight: 600; }
 .db-modal .remove-doc-btn { background: none; border: none; color: #ef4444; font-size: 12px; font-weight: 600; cursor: pointer; }
 
 /* ===== Step 2 fixes: PHP prefix + date icon ===== */

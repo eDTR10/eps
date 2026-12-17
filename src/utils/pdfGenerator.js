@@ -4,7 +4,8 @@ import {
   getLatestApprovedPpmpPerOffice,
   getRecordItems,
   getAppRecord,
-  calculateDeduplicatedBudget
+  calculateDeduplicatedBudget,
+  getSupportingDocumentRequirement
 } from './procurementRules.js';
 
 // ---------------------------------------------------------------
@@ -202,7 +203,7 @@ async function buildPPMP_Doc(record) {
       ? it.strategies.join('\n')
       : (it.strategies || 'None');
     const docs = Array.isArray(it.supporting_documents) && it.supporting_documents.length > 0
-      ? it.supporting_documents.map((d) => d.name || 'Document').join('\n')
+      ? it.supporting_documents.map((d) => `${getSupportingDocumentRequirement(d, it.project_type)}: ${d.name || 'Document'}`).join('\n')
       : 'None';
     return [
       it.project_description || '',

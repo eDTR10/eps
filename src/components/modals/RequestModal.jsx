@@ -26,6 +26,9 @@ import {
   getPpmpApprovalStage,
   getEffectiveApprovalChain,
   getItemsMissingDocuments,
+  getMissingRequiredDocuments,
+  getRequiredDocuments,
+  getSupportingDocumentRequirement,
   getItemsBudgetModeMismatch,
   buildMissingDocsMessage,
   buildBudgetMismatchMessage,
@@ -57,11 +60,6 @@ import { PpmpSheet, PreviewBoundary } from './ExcelPreviewModal.jsx';
 
 // BID_CRITERIA_OPTIONS, STRATEGY_OPTIONS, GENERAL_REQ_OPTIONS and EXPENSE_CLASS_OPTIONS now live in
 // utils/procurementOptions.js so the form and the Excel import always agree.
-const PROJECT_TYPE_DOC_LABELS = {
-  'Goods': 'Technical Specifications',
-  'Consulting Services': 'Terms of Reference',
-  'Infrastructure': 'Scope of Work'
-};
 const MAX_FILE_SIZE = 10 * 1024 * 1024;   // 10MB per file
 const MAX_TOTAL_SIZE = 50 * 1024 * 1024;  // 50MB total per item
 const formatFileSize = (b) => b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
@@ -110,8 +108,7 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
   const [notice, setNotice] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
-  const [dragOver, setDragOver] = useState(false);
-  const fileInputRef = useRef(null);
+  const fileInputRefs = useRef({});
   const [descFocused, setDescFocused] = useState(false);
   // Last object code that was filled in automatically (so we never overwrite one the user typed).
   const autoCodeRef = useRef(null);
@@ -411,7 +408,10 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
     if (step === 3) {
       if (!activeItem.strategies?.length) errs.strategies = 'Please select at least one procurement strategy.';
       if (!activeItem.remarks?.trim()) errs.remarks = 'This field is required.';
-      if (!activeItem.supporting_documents?.length) errs.supporting_documents = 'Please upload at least one supporting document.';
+      const missingDocuments = getMissingRequiredDocuments(activeItem);
+      if (missingDocuments.length) {
+        errs.supporting_documents = `Upload each required attachment: ${missingDocuments.join(', ')}.`;
+      }
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -641,26 +641,37 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
 
   const clearError = (key) => setErrors(e => { const { [key]: _removed, ...rest } = e; return rest; });
 
-  const addFiles = async (fileList) => {
+  const addFiles = async (fileList, requirement) => {
     const incoming = Array.from(fileList || []);
-    let total = (activeItem.supporting_documents || []).reduce((s, d) => s + (d.size || 0), 0);
+    let docs = [...(activeItem.supporting_documents || [])];
+    let total = docs.reduce((s, d) => s + (d.size || 0), 0);
     for (const file of incoming) {
+      if (docs.some(doc =>
+        getSupportingDocumentRequirement(doc, activeItem.project_type) === requirement &&
+        doc.name === file.name &&
+        Number(doc.size) === file.size
+      )) {
+        setErrors(e => ({ ...e, supporting_documents: `"${file.name}" is already attached for ${requirement}.` }));
+        continue;
+      }
       if (file.size > MAX_FILE_SIZE) {
         setErrors(e => ({ ...e, supporting_documents: `"${file.name}" is ${formatFileSize(file.size)}, which is over the ${formatFileSize(MAX_FILE_SIZE)} per-file limit. Please attach a smaller file.` }));
         continue;
       }
       if (total + file.size > MAX_TOTAL_SIZE) {
-        setErrors(e => ({ ...e, supporting_documents: `Adding "${file.name}" would exceed the ${formatFileSize(MAX_TOTAL_SIZE)} total attachment limit for this request.` }));
+        setErrors(e => ({ ...e, supporting_documents: `Adding "${file.name}" would exceed the ${formatFileSize(MAX_TOTAL_SIZE)} total attachment limit for this item.` }));
         continue;
       }
       try {
         const fileId = FileStore.newId();
         await FileStore.put(fileId, file);
         total += file.size;
+        const doc = { name: file.name, size: file.size, type: file.type, fileId, requirement };
+        docs = [...docs, doc];
         clearError('supporting_documents');
         setActiveItem(prev => ({
           ...prev,
-          supporting_documents: [...prev.supporting_documents, { name: file.name, size: file.size, type: file.type, fileId }]
+          supporting_documents: [...(prev.supporting_documents || []), doc]
         }));
       } catch {
         setErrors(e => ({ ...e, supporting_documents: `The file "${file.name}" could not be stored in the shared database. Please try again.` }));
@@ -669,7 +680,10 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
   };
 
   const removeDoc = (idx) => {
-    setActiveItem(prev => ({ ...prev, supporting_documents: prev.supporting_documents.filter((_, i) => i !== idx) }));
+    setActiveItem(prev => ({
+      ...prev,
+      supporting_documents: (prev.supporting_documents || []).filter((_, i) => i !== idx)
+    }));
   };
 
   const downloadDoc = async (d) => {
@@ -853,8 +867,65 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
     if (rec) generatePPMP_PDF(rec);
   };
 
-  const docLabel = PROJECT_TYPE_DOC_LABELS[activeItem.project_type];
   const docs = activeItem.supporting_documents || [];
+  const requiredDocuments = getRequiredDocuments(activeItem.project_type);
+  const documentsForRequirement = (requirement) => docs
+    .map((doc, index) => ({ doc, index }))
+    .filter(({ doc }) => getSupportingDocumentRequirement(doc, activeItem.project_type) === requirement);
+  const otherDocuments = docs
+    .map((doc, index) => ({ doc, index }))
+    .filter(({ doc }) => !requiredDocuments.includes(getSupportingDocumentRequirement(doc, activeItem.project_type)));
+  const renderDocument = ({ doc, index }) => (
+    <li key={doc.fileId || index} className="uploaded-file-item">
+      {!requiredDocuments.includes(getSupportingDocumentRequirement(doc, activeItem.project_type)) && (
+        <span className="uploaded-file-requirement">{getSupportingDocumentRequirement(doc, activeItem.project_type)}</span>
+      )}
+      <div className="uploaded-file-info">
+        <button
+          type="button"
+          className="uploaded-file-name"
+          style={{
+            background: 'none',
+            border: 'none',
+            padding: 0,
+            textAlign: 'left',
+            font: 'inherit',
+            color: 'var(--db-accent, #0088ff)',
+            cursor: 'pointer',
+            textDecoration: 'underline'
+          }}
+          title={`Click to preview ${doc.name}`}
+          onClick={() => setPreviewDoc(doc)}
+        >
+          {doc.name}
+        </button>
+        <span className="uploaded-file-size">({formatFileSize(doc.size || 0)})</span>
+      </div>
+      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+        <button
+          type="button"
+          className="uploaded-file-action"
+          title={`View ${doc.name}`}
+          onClick={() => setPreviewDoc(doc)}
+        >
+          View
+        </button>
+        <button
+          type="button"
+          className="uploaded-file-action"
+          title={`Download ${doc.name}`}
+          onClick={() => downloadDoc(doc)}
+        >
+          Download
+        </button>
+        {!isViewMode && (
+          <button type="button" className="uploaded-file-remove" onClick={() => removeDoc(index)}>
+            Remove
+          </button>
+        )}
+      </div>
+    </li>
+  );
 
   const typedDesc = normDesc(activeItem.project_description);
   const descSuggestions = (descFocused && !isViewMode)
@@ -1449,103 +1520,56 @@ export default function RequestModal({ isOpen, onClose, recordId = null, onSaved
             <div className={`field-group ${errors.supporting_documents ? 'error-state' : ''}`}>
               <label>Attached Supporting Documents</label>
               <div className="doc-type-hint" style={{ padding: '10px 14px', borderRadius: 8, fontSize: 13, fontWeight: 600, marginBottom: 12 }}>
-                {docLabel ? `Required document: ${docLabel}` : 'Select a Type of Project in Step 1 to see the required document.'}
+                {requiredDocuments.length
+                  ? `Required for ${activeItem.project_type}: ${requiredDocuments.join('; ')}`
+                  : 'Select a Type of Project in Step 1 to see the required attachments.'}
               </div>
 
-              {!isViewMode && (
-                <>
-                  <div
-                    className={`upload-zone ${dragOver ? 'drag-over' : ''} ${docs.length ? 'has-file' : ''}`}
-                    onClick={() => fileInputRef.current && fileInputRef.current.click()}
-                    onDragOver={e => { e.preventDefault(); setDragOver(true); }}
-                    onDragLeave={() => setDragOver(false)}
-                    onDrop={e => { e.preventDefault(); setDragOver(false); addFiles(e.dataTransfer.files); }}
-                  >
-                    <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                      <polyline points="17 8 12 3 7 8" />
-                      <line x1="12" y1="3" x2="12" y2="15" />
-                    </svg>
-                    <p style={{ margin: 0 }}>Drop here to attach or <span className="upload-link">upload</span></p>
-                    <small>Max 10MB per file, 50MB total</small>
+              {requiredDocuments.map((requirement) => {
+                const requirementDocs = documentsForRequirement(requirement);
+                return (
+                  <div className={`required-doc-slot${requirementDocs.length ? ' is-complete' : ' is-missing'}`} key={requirement}>
+                    <div className="required-doc-heading">
+                      <strong>{requirement}</strong>
+                      <span>{requirementDocs.length ? 'Attached' : 'Required'}</span>
+                    </div>
+                    {requirementDocs.length > 0 && (
+                      <ul className="uploaded-file-list">
+                        {requirementDocs.map(renderDocument)}
+                      </ul>
+                    )}
+                    {!isViewMode && (
+                      <>
+                        <input
+                          ref={(el) => { fileInputRefs.current[requirement] = el; }}
+                          type="file"
+                          multiple
+                          hidden
+                          onChange={e => { addFiles(e.target.files, requirement); e.target.value = ''; }}
+                        />
+                        <button
+                          type="button"
+                          className="upload-requirement-btn"
+                          onClick={() => fileInputRefs.current[requirement]?.click()}
+                        >
+                          + Upload {requirement}
+                        </button>
+                      </>
+                    )}
                   </div>
-                  <input ref={fileInputRef} type="file" multiple hidden onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
-                </>
-              )}
+                );
+              })}
 
-              {docs.length > 0 && (
-                <ul className="uploaded-file-list">
-                  {docs.map((d, i) => (
-                    <li key={d.fileId || i} className="uploaded-file-item">
-                      <div className="uploaded-file-info">
-                        <button
-                          type="button"
-                          className="uploaded-file-name"
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            padding: 0,
-                            textAlign: 'left',
-                            font: 'inherit',
-                            color: 'var(--db-accent, #0088ff)',
-                            cursor: 'pointer',
-                            textDecoration: 'underline'
-                          }}
-                          title={`Click to preview ${d.name}`}
-                          onClick={() => setPreviewDoc(d)}
-                        >
-                          {d.name}
-                        </button>
-                        <span className="uploaded-file-size">({formatFileSize(d.size || 0)})</span>
-                      </div>
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                        <button
-                          type="button"
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: 'var(--db-accent, #3b82f6)',
-                            cursor: 'pointer',
-                            fontSize: '12px',
-                            fontWeight: '600',
-                            padding: '2px 6px'
-                          }}
-                          title={`View ${d.name}`}
-                          onClick={() => setPreviewDoc(d)}
-                        >
-                          View
-                        </button>
-                        <button
-                          type="button"
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: 'var(--db-accent, #3b82f6)',
-                            cursor: 'pointer',
-                            fontSize: '12px',
-                            fontWeight: '600',
-                            padding: '2px 6px'
-                          }}
-                          title={`Download ${d.name}`}
-                          onClick={() => downloadDoc(d)}
-                        >
-                          Download
-                        </button>
-                        {!isViewMode && (
-                          <button
-                            type="button"
-                            className="uploaded-file-remove"
-                            onClick={() => removeDoc(i)}
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+              {otherDocuments.length > 0 && (
+                <div className="required-doc-slot">
+                  <div className="required-doc-heading"><strong>Other attached files</strong></div>
+                  <ul className="uploaded-file-list">
+                    {otherDocuments.map(renderDocument)}
+                  </ul>
+                </div>
               )}
               {errors.supporting_documents && <p className="text-45">{errors.supporting_documents}</p>}
+              <p className="mode-hint">Upload a file for every listed requirement. Max 10MB per file, 50MB total.</p>
             </div>
           </div>
         )}

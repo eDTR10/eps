@@ -728,7 +728,7 @@ export async function downloadBulkTemplate({ ppmp_no, fiscal_year, end_user, is_
     ['MOOE / CO', `Choose ${EXPENSE_CLASS_OPTIONS.join(', ')} from the dropdown to classify the budget. Optional: leave blank for N/A.`],
     ['Strategies', 'One or more allowed strategies separated by semicolon or newline. The dropdown lets you pick one; to use several, type them separated by a semicolon (;).'],
     ['Re-bids', 'Enter the usual mode (e.g. Competitive Bidding). If the same project (same description, same office) already has two competitive biddings, the system switches it to Negotiated Procurement – Two Failed Biddings automatically.'],
-    ['Supporting Documents', 'Leave blank. Files cannot be imported via spreadsheet; attach them to each item via Edit before submitting.'],
+    ['Supporting Documents', 'Files cannot be imported via spreadsheet. Upload one or more files for every required attachment in the PPMP form or inline editor before submitting.'],
     ['General Requirements', `Optional. Choose one of: ${GENERAL_REQUIREMENT_OPTIONS.join(', ')} (or leave blank).`],
     ['Do Not Change', 'Do not rename header rows, the sheet name, or the signature blocks.'],
     ['', ''],

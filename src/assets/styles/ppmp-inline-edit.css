@@ -63,3 +63,16 @@
   word-break: break-word;
   color: #374151;
 }
+
+.ep-doc-requirement {
+  margin-bottom: 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.ep-doc-requirement:last-child { border-bottom: 0; }
+.ep-doc-requirement > strong { display: block; margin-bottom: 3px; }
+.ep-doc-requirement-label { display: block; color: #6b7280; font-size: 9px; font-weight: 600; }
+.ep-doc-status { display: block; color: #b45309; font-size: 9px; font-weight: 700; }
+.ep-doc-status.is-attached { color: #047857; }
+.ep-doc-other { margin-top: 8px; }

@@ -69,15 +69,20 @@ export async function downloadStoredDoc(doc, toast) {
 }
 
 // Splits picked files into accepted ones and human-readable problems.
-export function screenFiles(files, existingDocs, pendingBytes = 0) {
+export function screenFiles(files, existingDocs, pendingBytes = 0, requirement = '') {
   const docs = Array.isArray(existingDocs) ? existingDocs : [];
   let used = docs.reduce((sum, d) => sum + (Number(d.size) || 0), 0) + pendingBytes;
   const accepted = [];
   const problems = [];
 
   files.forEach((file) => {
-    if (docs.some((d) => d.name === file.name && Number(d.size) === file.size)) {
-      problems.push(`"${file.name}" is already attached.`);
+    const alreadyAttached = docs.some((doc) =>
+      (!requirement || doc.requirement === requirement) &&
+      doc.name === file.name &&
+      Number(doc.size) === file.size
+    );
+    if (alreadyAttached) {
+      problems.push(`"${file.name}" is already attached${requirement ? ` for ${requirement}` : ''}.`);
     } else if (file.size > MAX_FILE_SIZE) {
       problems.push(`"${file.name}" is ${formatFileSize(file.size)}, over the ${formatFileSize(MAX_FILE_SIZE)} per-file limit.`);
     } else if (used + file.size > MAX_TOTAL_SIZE) {

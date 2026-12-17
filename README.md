@@ -12,6 +12,7 @@ A centralized web application developed for the **Department of Information and 
 
 ### 1. PPMP Management & 3-Step Wizard
 - **3-Step Guided Form**: Form wizard validating *Project Details*, *Timeline Sequence*, and *Funding & Supporting Documents*.
+- **Required Attachments (DICT Advisory No. PPMD-2026-009)**: Each project type has an upload slot per requirement. Goods: Technical Specifications, Detailed Cost Breakdown, Market Scoping; Infrastructure: Scope of Work, Detailed Engineering, Bill of Quantities, Detailed Cost Breakdown, Market Scoping; Consulting Services: Terms of Reference, Shortlisting Criteria, Evaluation Criteria, Detailed Cost Breakdown, Market Scoping.
 - **Multi-Item Grouping**: Multiple line items grouped under one official PPMP number per office.
 - **Reference Number Engine**: Auto-generates standardized reference numbers per category (`<Year>-GDS-####`, `<Year>-INF-####`, `<Year>-CSV-####`, `<Year>-GEN-####`).
 - **Multi-Item Navigator**: Browse, view, and update line items within a saved PPMP without leaving the modal.

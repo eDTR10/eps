@@ -8,7 +8,8 @@ import {
   getRecordItems,
   calculateDeduplicatedBudget,
   isPpmpDraft,
-  isGassPpmp
+  isGassPpmp,
+  getSupportingDocumentRequirement
 } from '../../utils/procurementRules';
 
 const hasDoc = (doc) => !!doc && !!(doc.fileId || doc.dataUrl);
@@ -54,9 +55,11 @@ function DocList({ item, notify, onPreviewDoc }) {
     <ul className="ep-list ep-doc-list">
       {docs.map((doc, index) => {
         const name = (doc && doc.name) || 'Document';
-        if (!hasDoc(doc)) return <li key={index}>{name}</li>;
+        const requirement = getSupportingDocumentRequirement(doc, item.project_type);
+        if (!hasDoc(doc)) return <li key={index}><span className="ep-doc-requirement-label">{requirement}</span>{name}</li>;
         return (
           <li key={index} className="ep-doc-item">
+            <span className="ep-doc-requirement-label">{requirement}</span>
             <button type="button" className="ep-doc-link" title={`Preview ${name}`} onClick={() => openDoc(doc)}>
               {name}
             </button>
